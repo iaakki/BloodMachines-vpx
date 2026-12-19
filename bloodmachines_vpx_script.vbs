@@ -8083,7 +8083,7 @@ Sub Mission_Begin
 	StopVideosPlaying	'to eliminate some videos playing when mission starts
 	WriteToLog "Mission_Begin", ""
 	If MissionSelect=1 Then CurrentMission=1 : StartMissionName2 = "LOAD THE GUN"	 			: StartMissionName = "THE HUNT"		: StartMission1 : showMissionVideo=1
-	If MissionSelect=2 Then CurrentMission=2 : StartMissionName2 = "MAKE 10 LOOPS"				: StartMissionName = "RESURRECTION"	: StartMission2 : showMissionVideo=6
+	If MissionSelect=2 Then CurrentMission=2 : StartMissionName2 = "MAKE 25 LOOPS"				: StartMissionName = "RESURRECTION"	: StartMission2 : showMissionVideo=6
 	If MissionSelect=3 Then CurrentMission=3 : StartMissionName2 = "GET 4 SUCSESSFUL SHOTS"		: StartMissionName = "CHASE" 		: StartMission3 : showMissionVideo=10
 	If MissionSelect=4 Then CurrentMission=4 : StartMissionName2 = "HIT 3 SHOTS TO COMPLETE"	: StartMissionName = "CEMETERY"		: StartMission4 : showMissionVideo=14
 	If MissionSelect=5 Then CurrentMission=5 : StartMissionName2 = "HIT ALL VASCAN TARGETS"		: StartMissionName = "PORTAL ROOM"	: StartMission5 : showMissionVideo=18
