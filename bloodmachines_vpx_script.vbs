@@ -20078,10 +20078,12 @@ Sub Scorbit_PlayerClaimed(PlayerNum, PlayerName)	' Scorbit callback when QR Is C
 'debug.print "Scorbit LOGIN: " & PlayerNum & " - " & PlayerName
 	PlaySound "scorbit_login",0,CalloutVol,0,0,1,1,1
 	ScorbitClaimQR(False)
-	Scorepop.enabled=True
-	Scorepop.interval=3000
-	puPlayer.LabelSet pDMD,"Scorlogo","Gif\\sbt.gif",1,"{'mt':2,'color':111111, 'width': 35, 'height': 30., 'anigif': 130 ,}"
-	puPlayer.LabelSet pDMD,"Player","" & PlayerName ,1,"{'mt':2, 'shadowcolor':10646039, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }"
+	If HasPuP Then
+		Scorepop.enabled=True
+		Scorepop.interval=3000
+		puPlayer.LabelSet pDMD,"Scorlogo","Gif\\sbt.gif",1,"{'mt':2,'color':111111, 'width': 35, 'height': 30., 'anigif': 130 ,}"
+		puPlayer.LabelSet pDMD,"Player","" & PlayerName ,1,"{'mt':2, 'shadowcolor':10646039, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }"
+	End If
 	'PUPtodo
 	ShowBallCount False
 	DMD_ShowText PlayerName & " claimed player " & PlayerNum,4,FontScoreInactiv1,30,True,40,2500
