@@ -7712,6 +7712,10 @@ sub GaldorLockRelease
 	Tilted = False
 	DisableTable false
 	GaldorLockDiverter false
+	If BallsOnPlayfield = 0 And mBalls2Eject = 0 Then	'drains are ignored during the credits. If the lock missed its ball, serve a new one
+		bAutoPlunger = True
+		AddMultiball 1
+	End If
 '	GaldorLockRelease.enabled = false
 	DMD_Stopoverlays = True
 	
