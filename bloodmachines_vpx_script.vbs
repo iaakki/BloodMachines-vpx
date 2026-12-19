@@ -7389,7 +7389,7 @@ end sub
 
 Sub CheckWizardOrbShot
     If Tilted Then Exit Sub
-	If WizardPhase = 2 Then
+	If WizardPhase = 2 And WizardOrbShotCount > 0 Then	'no more shots to collect while phase 3 is about to start
 		WriteToLog "Wizard Orb shot", "Nice Shot!"
 		DOF 142,2 'MB wizard orb shot
 		AddScore score_WizardOrbShot
@@ -7442,7 +7442,7 @@ Sub CheckWizardOrbShot
 			StopVideosPlaying
 			showMissionVideo=63
 			
-			vpmtimer.addtimer 2500, "StartPhase3 '"
+			vpmtimer.addtimer 2500, "StartPhase3WhenReady '"
 			'orb shots done, next to Phase3
 		end if
 
@@ -7464,6 +7464,15 @@ sub endPhase2
 end Sub
 
 dim bWizardModeUnderGame : bWizardModeUnderGame = false
+
+sub StartPhase3WhenReady	'ball may have drained after the last orb shot
+	If WizardPhase <> 2 Or WizardOrbShotCount > 0 Then Exit Sub		'wizard ended meanwhile
+	If Tilted Or BallsOnPlayfield = 0 Then
+		vpmtimer.addtimer 500, "StartPhase3WhenReady '"				'extra ball continues the wizard
+	Else
+		StartPhase3
+	End If
+end sub
 
 sub StartPhase3
 	WizardPhase = 3
