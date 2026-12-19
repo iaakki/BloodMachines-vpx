@@ -14192,17 +14192,38 @@ Sub FlipperNudge(Flipper1, Endangle1, EOSNudge1, Flipper2, EndAngle2)
                         Next
                         For b = 0 to Ubound(BOT)
                                 If FlipperTrigger(BOT(b).x, BOT(b).y, Flipper2) Then
-                                        BOT(b).velx = BOT(b).velx / 1.5
+                                        BOT(b).velx = BOT(b).velx / 1.3
                                         BOT(b).vely = BOT(b).vely - 0.5
 '										debug.print "nudge"
                                 end If
                         Next
                 End If
         Else 
-                If Abs(Flipper1.currentangle) > Abs(EndAngle1) + 15 then 
+                If Abs(Flipper1.currentangle) > Abs(EndAngle1) + 30 then 
                         EOSNudge1 = 0
                 end if
         End If
+End Sub
+
+Dim FCCDamping: FCCDamping = 0.4
+
+Sub FlipperCradleCollision(ball1, ball2, velocity)
+	if velocity < 0.7 then exit sub		'filter out gentle collisions
+    Dim DoDamping, coef
+    DoDamping = false
+    'Check left flipper
+    If LeftFlipper.currentangle = LFEndAngle Then
+		If FlipperTrigger(ball1.x, ball1.y, LeftFlipper) OR FlipperTrigger(ball2.x, ball2.y, LeftFlipper) Then DoDamping = true
+    End If
+    'Check right flipper
+    If RightFlipper.currentangle = RFEndAngle Then
+		If FlipperTrigger(ball1.x, ball1.y, RightFlipper) OR FlipperTrigger(ball2.x, ball2.y, RightFlipper) Then DoDamping = true
+    End If
+    If DoDamping Then
+		coef = FCCDamping
+        ball1.velx = ball1.velx * coef: ball1.vely = ball1.vely * coef: ball1.velz = ball1.velz * coef
+        ball2.velx = ball2.velx * coef: ball2.vely = ball2.vely * coef: ball2.velz = ball2.velz * coef
+    End If
 End Sub
 
 '*****************
@@ -14294,7 +14315,7 @@ EOSA = leftflipper.eostorqueangle
 Frampup = LeftFlipper.rampup
 FElasticity = LeftFlipper.elasticity
 FReturn = LeftFlipper.return
-Const EOSTnew = 0.8 
+Const EOSTnew = 1.2		'90's and later - new recommendation by rothbauerw (previously 0.8)
 Const EOSAnew = 1
 Const EOSRampup = 0
 Dim SOSRampup
@@ -14302,7 +14323,7 @@ SOSRampup = 2.5
 Const LiveCatch = 16
 Const LiveElasticity = 0.45
 Const SOSEM = 0.815
-Const EOSReturn = 0.018
+Const EOSReturn = 0.025	'mid 90's and later
 
 LFEndAngle = Leftflipper.endangle
 RFEndAngle = RightFlipper.endangle
@@ -14367,29 +14388,41 @@ Sub FlipperTricks (Flipper, FlipperPress, FCount, FEndAngle, FState)
         End If
 End Sub
 
-Const LiveDistanceMin = 30  'minimum distance in vp units from flipper base live catch dampening will occur
-Const LiveDistanceMax = 114  'maximum distance in vp units from flipper base live catch dampening will occur (tip protection)
+Const LiveDistanceMin = 5  'minimum distance In vp units from flipper base live catch dampening will occur
+Const LiveDistanceMax = 114 'maximum distance in vp units from flipper base live catch dampening will occur (tip protection)
+Const BaseDampen = 0.55
 
 Sub CheckLiveCatch(ball, Flipper, FCount, parm) 'Experimental new live catch
-    Dim Dir
-    Dir = Flipper.startangle/Abs(Flipper.startangle)    '-1 for Right Flipper
-    Dim LiveCatchBounce                                                                                                                        'If live catch is not perfect, it won't freeze ball totally
-    Dim CatchTime : CatchTime = GameTime - FCount
+    Dim Dir, LiveDist
+    Dir = Flipper.startangle / Abs(Flipper.startangle)    '-1 for Right Flipper
+    Dim LiveCatchBounce   'If live catch is not perfect, it won't freeze ball totally
+    Dim CatchTime
+    CatchTime = GameTime - FCount
+    LiveDist = Abs(Flipper.x - ball.x)
 
-    if CatchTime <= LiveCatch and parm > 6 and ABS(Flipper.x - ball.x) > LiveDistanceMin and ABS(Flipper.x - ball.x) < LiveDistanceMax Then
-            if CatchTime <= LiveCatch*0.5 Then                                                'Perfect catch only when catch time happens in the beginning of the window
-                    LiveCatchBounce = 0
-            else
-                    LiveCatchBounce = Abs((LiveCatch/2) - CatchTime)        'Partial catch when catch happens a bit late
-            end If
+    If CatchTime <= LiveCatch And parm > 3 And LiveDist > LiveDistanceMin And LiveDist < LiveDistanceMax Then
+        If CatchTime <= LiveCatch * 0.5 Then   'Perfect catch only when catch time happens in the beginning of the window
+            LiveCatchBounce = 0
+        Else
+            LiveCatchBounce = Abs((LiveCatch / 2) - CatchTime)  'Partial catch when catch happens a bit late
+        End If
+        
+        If LiveCatchBounce = 0 And ball.velx * Dir > 0 And LiveDist > 30 Then ball.velx = 0
 
-            If LiveCatchBounce = 0 and ball.velx * Dir > 0 Then ball.velx = 0
+        If ball.velx * Dir > 0 And LiveDist < 30 Then
+            ball.velx = BaseDampen * ball.velx
+            ball.vely = BaseDampen * ball.vely
+            ball.angmomx = BaseDampen * ball.angmomx
+            ball.angmomy = BaseDampen * ball.angmomy
+            ball.angmomz = BaseDampen * ball.angmomz
+        Elseif LiveDist > 30 Then
             ball.vely = LiveCatchBounce * (32 / LiveCatch) ' Multiplier for inaccuracy bounce
-            ball.angmomx= 0
-            ball.angmomy= 0
-            ball.angmomz= 0
+            ball.angmomx = 0
+            ball.angmomy = 0
+            ball.angmomz = 0
+        End If
     Else
-        If Abs(Flipper.currentangle) <= Abs(Flipper.endangle) + 1 Then FlippersD.Dampenf Activeball, parm
+        If Abs(Flipper.currentangle) <= Abs(Flipper.endangle) + 1 Then FlippersD.Dampenf ActiveBall, parm
     End If
 End Sub
 
@@ -16690,6 +16723,7 @@ Sub OnBallBallCollision(ball1, ball2, velocity)
 '		exit sub	'don't rattle the locked balls
 '	end if
 	if WizardPhase = 4 then exit sub	'removing collision sounds for galdor battle
+	FlipperCradleCollision ball1, ball2, velocity
 	PlaySound (Cartridge_BallBallCollision & "_BallBall_Collide_" & Int(Rnd*7)+1), 0, Csng(velocity) / 500 * BallWithBallCollisionSoundFactor * VolumeDial, AudioPan(ball1), 0, Pitch(ball1), 0, 0, AudioFade(ball1)
 End Sub
 
