@@ -13691,11 +13691,13 @@ End Sub
 
 Sub LeftFlipper_Collide(parm)
 	CheckLiveCatch Activeball, LeftFlipper, LFCount, parm
+	LF.ReProcessBalls ActiveBall
 	LeftFlipperCollide parm
 End Sub
 
 Sub RightFlipper_Collide(parm)
 	CheckLiveCatch Activeball, RightFlipper, RFCount, parm
+	RF.ReProcessBalls ActiveBall
 	RightFlipperCollide parm
 End Sub
 
@@ -13791,194 +13793,277 @@ end sub
 '******************************************************
 
 
-dim LF : Set LF = New FlipperPolarity
-dim RF : Set RF = New FlipperPolarity
+Dim LF : Set LF = New FlipperPolarity
+Dim RF : Set RF = New FlipperPolarity
 
 InitPolarity
 
+'*******************************************
+' Early 90's and after
+
 Sub InitPolarity()
-        dim x, a : a = Array(LF, RF)
-        for each x in a
-                x.AddPoint "Ycoef", 0, RightFlipper.Y-65, 1        'disabled
-                x.AddPoint "Ycoef", 1, RightFlipper.Y-11, 1
-                x.enabled = True
-                x.TimeDelay = 60
-        Next
+	Dim x, a
+	a = Array(LF, RF)
+	For Each x In a
+		x.AddPt "Ycoef", 0, RightFlipper.Y-65, 1 'disabled
+		x.AddPt "Ycoef", 1, RightFlipper.Y-11, 1
+		x.enabled = True
+		x.TimeDelay = 60
+		x.DebugOn=False ' prints some info in debugger
 
-        AddPt "Polarity", 0, 0, 0
-        AddPt "Polarity", 1, 0.05, -5.5
-        AddPt "Polarity", 2, 0.4, -5.5
-        AddPt "Polarity", 3, 0.6, -5.0
-        AddPt "Polarity", 4, 0.65, -4.5
-        AddPt "Polarity", 5, 0.7, -4.0
-        AddPt "Polarity", 6, 0.75, -3.5
-        AddPt "Polarity", 7, 0.8, -3.0
-        AddPt "Polarity", 8, 0.85, -2.5
-        AddPt "Polarity", 9, 0.9,-2.0
-        AddPt "Polarity", 10, 0.95, -1.5
-        AddPt "Polarity", 11, 1, -1.0
-        AddPt "Polarity", 12, 1.05, -0.5
-        AddPt "Polarity", 13, 1.1, 0
-        AddPt "Polarity", 14, 1.3, 0
+		x.AddPt "Polarity", 0, 0, 0
+		x.AddPt "Polarity", 1, 0.05, - 5.5
+		x.AddPt "Polarity", 2, 0.16, - 5.5
+		x.AddPt "Polarity", 3, 0.20, - 0.75
+		x.AddPt "Polarity", 4, 0.25, - 1.25
+		x.AddPt "Polarity", 5, 0.3, - 1.75
+		x.AddPt "Polarity", 6, 0.4, - 3.5
+		x.AddPt "Polarity", 7, 0.5, - 5.25
+		x.AddPt "Polarity", 8, 0.7, - 4.0
+		x.AddPt "Polarity", 9, 0.75, - 3.5
+		x.AddPt "Polarity", 10, 0.8, - 3.0
+		x.AddPt "Polarity", 11, 0.85, - 2.5
+		x.AddPt "Polarity", 12, 0.9, - 2.0
+		x.AddPt "Polarity", 13, 0.95, - 1.5
+		x.AddPt "Polarity", 14, 1, - 1.0
+		x.AddPt "Polarity", 15, 1.05, -0.5
+		x.AddPt "Polarity", 16, 1.1, 0
+		x.AddPt "Polarity", 17, 1.3, 0
 
-        addpt "Velocity", 0, 0,         1
-        addpt "Velocity", 1, 0.16, 1.06
-        addpt "Velocity", 2, 0.41,         1.05
-        addpt "Velocity", 3, 0.53,         1'0.982
-        addpt "Velocity", 4, 0.702, 0.968
-        addpt "Velocity", 5, 0.95,  0.968
-        addpt "Velocity", 6, 1.03,         0.945
+		x.AddPt "Velocity", 0, 0, 0.85
+		x.AddPt "Velocity", 1, 0.23, 0.85
+		x.AddPt "Velocity", 2, 0.27, 1
+		x.AddPt "Velocity", 3, 0.3, 1
+		x.AddPt "Velocity", 4, 0.35, 1
+		x.AddPt "Velocity", 5, 0.6, 1 '0.982
+		x.AddPt "Velocity", 6, 0.62, 1.0
+		x.AddPt "Velocity", 7, 0.702, 0.968
+		x.AddPt "Velocity", 8, 0.95,  0.968
+		x.AddPt "Velocity", 9, 1.03,  0.945
+		x.AddPt "Velocity", 10, 1.5,  0.945
 
-        LF.Object = LeftFlipper        
-        LF.EndPoint = EndPointLp
-        RF.Object = RightFlipper
-        RF.EndPoint = EndPointRp
+	Next
+	
+	' SetObjects arguments: 1: name of object 2: flipper object: 3: Trigger object around flipper
+	LF.SetObjects "LF", LeftFlipper, TriggerLF
+	RF.SetObjects "RF", RightFlipper, TriggerRF
 End Sub
 
-Sub TriggerLF_Hit() : LF.Addball activeball : End Sub
-Sub TriggerLF_UnHit() : LF.PolarityCorrect activeball : End Sub
-Sub TriggerRF_Hit() : RF.Addball activeball : End Sub
-Sub TriggerRF_UnHit() : RF.PolarityCorrect activeball : End Sub
-
-
 '******************************************************
-'                        FLIPPER CORRECTION FUNCTIONS
+'  FLIPPER CORRECTION FUNCTIONS
 '******************************************************
 
-Sub AddPt(aStr, idx, aX, aY)        'debugger wrapper for adjusting flipper script in-game
-        dim a : a = Array(LF, RF)
-        dim x : for each x in a
-                x.addpoint aStr, idx, aX, aY
-        Next
-End Sub
+' modified 2023 by nFozzy
+' Removed need for 'endpoint' objects
+' Added 'createvents' type thing for TriggerLF / TriggerRF triggers.
+' Removed AddPt function which complicated setup imo
+' made DebugOn do something (prints some stuff in debugger)
+'   Otherwise it should function exactly the same as before\
+' modified 2024 by rothbauerw
+' Added Reprocessballs for flipper collisions (LF.Reprocessballs Activeball and RF.Reprocessballs Activeball must be added to the flipper collide subs
+' Improved handling to remove correction for backhand shots when the flipper is raised
 
 Class FlipperPolarity
-        Public DebugOn, Enabled
-        Private FlipAt        'Timer variable (IE 'flip at 723,530ms...)
-        Public TimeDelay        'delay before trigger turns off and polarity is disabled TODO set time!
-        private Flipper, FlipperStart,FlipperEnd, FlipperEndY, LR, PartialFlipCoef
-        Private Balls(20), balldata(20)
-        
-        dim PolarityIn, PolarityOut
-        dim VelocityIn, VelocityOut
-        dim YcoefIn, YcoefOut
-        Public Sub Class_Initialize 
-                redim PolarityIn(0) : redim PolarityOut(0) : redim VelocityIn(0) : redim VelocityOut(0) : redim YcoefIn(0) : redim YcoefOut(0)
-                Enabled = True : TimeDelay = 50 : LR = 1:  dim x : for x = 0 to uBound(balls) : balls(x) = Empty : set Balldata(x) = new SpoofBall : next 
-        End Sub
-        
-        Public Property let Object(aInput) : Set Flipper = aInput : StartPoint = Flipper.x : End Property
-        Public Property Let StartPoint(aInput) : if IsObject(aInput) then FlipperStart = aInput.x else FlipperStart = aInput : end if : End Property
-        Public Property Get StartPoint : StartPoint = FlipperStart : End Property
-        Public Property Let EndPoint(aInput) : FlipperEnd = aInput.x: FlipperEndY = aInput.y: End Property
-        Public Property Get EndPoint : EndPoint = FlipperEnd : End Property        
-        Public Property Get EndPointY: EndPointY = FlipperEndY : End Property
-        
-        Public Sub AddPoint(aChooseArray, aIDX, aX, aY) 'Index #, X position, (in) y Position (out) 
-                Select Case aChooseArray
-                        case "Polarity" : ShuffleArrays PolarityIn, PolarityOut, 1 : PolarityIn(aIDX) = aX : PolarityOut(aIDX) = aY : ShuffleArrays PolarityIn, PolarityOut, 0
-                        Case "Velocity" : ShuffleArrays VelocityIn, VelocityOut, 1 :VelocityIn(aIDX) = aX : VelocityOut(aIDX) = aY : ShuffleArrays VelocityIn, VelocityOut, 0
-                        Case "Ycoef" : ShuffleArrays YcoefIn, YcoefOut, 1 :YcoefIn(aIDX) = aX : YcoefOut(aIDX) = aY : ShuffleArrays YcoefIn, YcoefOut, 0
-                End Select
-                if gametime > 100 then Report aChooseArray
-        End Sub 
+	Public DebugOn, Enabled
+	Private FlipAt		'Timer variable (IE 'flip at 723,530ms...)
+	Public TimeDelay		'delay before trigger turns off and polarity is disabled
+	Private Flipper, FlipperStart, FlipperEnd, FlipperEndY, LR, PartialFlipCoef, FlipStartAngle
+	Private Balls(20), balldata(20)
+	Private Name
+	
+	Dim PolarityIn, PolarityOut
+	Dim VelocityIn, VelocityOut
+	Dim YcoefIn, YcoefOut
+	Public Sub Class_Initialize
+		ReDim PolarityIn(0)
+		ReDim PolarityOut(0)
+		ReDim VelocityIn(0)
+		ReDim VelocityOut(0)
+		ReDim YcoefIn(0)
+		ReDim YcoefOut(0)
+		Enabled = True
+		TimeDelay = 50
+		LR = 1
+		Dim x
+		For x = 0 To UBound(balls)
+			balls(x) = Empty
+			Set Balldata(x) = new SpoofBall
+		Next
+	End Sub
+	
+	Public Sub SetObjects(aName, aFlipper, aTrigger)
+		
+		If TypeName(aName) <> "String" Then MsgBox "FlipperPolarity: .SetObjects error: first argument must be a String (And name of Object). Found:" & TypeName(aName) End If
+		If TypeName(aFlipper) <> "Flipper" Then MsgBox "FlipperPolarity: .SetObjects error: Second argument must be a flipper. Found:" & TypeName(aFlipper) End If
+		If TypeName(aTrigger) <> "Trigger" Then MsgBox "FlipperPolarity: .SetObjects error: third argument must be a trigger. Found:" & TypeName(aTrigger) End If
+		If aFlipper.EndAngle > aFlipper.StartAngle Then LR = -1 Else LR = 1 End If
+		Name = aName
+		Set Flipper = aFlipper
+		FlipperStart = aFlipper.x
+		FlipperEnd = Flipper.Length * Sin((Flipper.StartAngle / 57.295779513082320876798154814105)) + Flipper.X ' big floats for degree to rad conversion
+		FlipperEndY = Flipper.Length * Cos(Flipper.StartAngle / 57.295779513082320876798154814105)*-1 + Flipper.Y
+		
+		Dim str
+		str = "Sub " & aTrigger.name & "_Hit() : " & aName & ".AddBall ActiveBall : End Sub'"
+		ExecuteGlobal(str)
+		str = "Sub " & aTrigger.name & "_UnHit() : " & aName & ".PolarityCorrect ActiveBall : End Sub'"
+		ExecuteGlobal(str)
+		
+	End Sub
+	
+	' Legacy: just no op
+	Public Property Let EndPoint(aInput)
+		
+	End Property
+	
+	Public Sub AddPt(aChooseArray, aIDX, aX, aY) 'Index #, X position, (in) y Position (out)
+		Select Case aChooseArray
+			Case "Polarity"
+				ShuffleArrays PolarityIn, PolarityOut, 1
+				PolarityIn(aIDX) = aX
+				PolarityOut(aIDX) = aY
+				ShuffleArrays PolarityIn, PolarityOut, 0
+			Case "Velocity"
+				ShuffleArrays VelocityIn, VelocityOut, 1
+				VelocityIn(aIDX) = aX
+				VelocityOut(aIDX) = aY
+				ShuffleArrays VelocityIn, VelocityOut, 0
+			Case "Ycoef"
+				ShuffleArrays YcoefIn, YcoefOut, 1
+				YcoefIn(aIDX) = aX
+				YcoefOut(aIDX) = aY
+				ShuffleArrays YcoefIn, YcoefOut, 0
+		End Select
+	End Sub
+	
+	Public Sub AddBall(aBall)
+		Dim x
+		For x = 0 To UBound(balls)
+			If IsEmpty(balls(x)) Then
+				Set balls(x) = aBall
+				Exit Sub
+			End If
+		Next
+	End Sub
+	
+	Private Sub RemoveBall(aBall)
+		Dim x
+		For x = 0 To UBound(balls)
+			If TypeName(balls(x) ) = "IBall" Then
+				If aBall.ID = Balls(x).ID Then
+					balls(x) = Empty
+					Balldata(x).Reset
+				End If
+			End If
+		Next
+	End Sub
+	
+	Public Sub Fire()
+		Flipper.RotateToEnd
+		processballs
+	End Sub
+	
+	Public Property Get Pos 'returns % position a ball. For debug stuff.
+		Dim x
+		For x = 0 To UBound(balls)
+			If Not IsEmpty(balls(x)) Then
+				pos = pSlope(Balls(x).x, FlipperStart, 0, FlipperEnd, 1)
+			End If
+		Next
+	End Property
+	
+	Public Sub ProcessBalls() 'save data of balls in flipper range
+		FlipAt = GameTime
+		Dim x
+		For x = 0 To UBound(balls)
+			If Not IsEmpty(balls(x)) Then
+				balldata(x).Data = balls(x)
+			End If
+		Next
+		FlipStartAngle = Flipper.currentangle
+		PartialFlipCoef = ((Flipper.StartAngle - Flipper.CurrentAngle) / (Flipper.StartAngle - Flipper.EndAngle))
+		PartialFlipCoef = abs(PartialFlipCoef-1)
+	End Sub
 
-        Public Sub Report(aChooseArray)         'debug, reports all coords in tbPL.text
-                if not DebugOn then exit sub
-                dim a1, a2 : Select Case aChooseArray
-                        case "Polarity" : a1 = PolarityIn : a2 = PolarityOut
-                        Case "Velocity" : a1 = VelocityIn : a2 = VelocityOut
-                        Case "Ycoef" : a1 = YcoefIn : a2 = YcoefOut 
-                        case else :tbpl.text = "wrong string" : exit sub
-                End Select
-                dim str, x : for x = 0 to uBound(a1) : str = str & aChooseArray & " x: " & round(a1(x),4) & ", " & round(a2(x),4) & vbnewline : next
-                tbpl.text = str
-        End Sub
-        
-        Public Sub AddBall(aBall) : dim x : for x = 0 to uBound(balls) : if IsEmpty(balls(x)) then set balls(x) = aBall : exit sub :end if : Next  : End Sub
+	Public Sub ReProcessBalls(aBall) 'save data of balls in flipper range
+		If FlipperOn() Then
+			Dim x
+			For x = 0 To UBound(balls)
+				If Not IsEmpty(balls(x)) Then
+					if balls(x).ID = aBall.ID Then
+						If isempty(balldata(x).ID) Then
+							balldata(x).Data = balls(x)
+						End If
+					End If
+				End If
+			Next
+		End If
+	End Sub
 
-        Private Sub RemoveBall(aBall)
-                dim x : for x = 0 to uBound(balls)
-                        if TypeName(balls(x) ) = "IBall" then 
-                                if aBall.ID = Balls(x).ID Then
-                                        balls(x) = Empty
-                                        Balldata(x).Reset
-                                End If
-                        End If
-                Next
-        End Sub
-        
-        Public Sub Fire() 
-                Flipper.RotateToEnd
-                processballs
-        End Sub
+	'Timer shutoff for polaritycorrect
+	Private Function FlipperOn()
+		If GameTime < FlipAt+TimeDelay Then
+			FlipperOn = True
+		End If
+	End Function
+	
+	Public Sub PolarityCorrect(aBall)
+		If FlipperOn() Then
+			Dim tmp, BallPos, x, IDX, Ycoef, BalltoFlip, BalltoBase, NoCorrection, checkHit
+			Ycoef = 1
+			
+			'y safety Exit
+			If aBall.VelY > -8 Then 'ball going down
+				RemoveBall aBall
+				Exit Sub
+			End If
+			
+			'Find balldata. BallPos = % on Flipper
+			For x = 0 To UBound(Balls)
+				If aBall.id = BallData(x).id And Not IsEmpty(BallData(x).id) Then
+					idx = x
+					BallPos = PSlope(BallData(x).x, FlipperStart, 0, FlipperEnd, 1)
+					BalltoFlip = DistanceFromFlipperAngle(BallData(x).x, BallData(x).y, Flipper, FlipStartAngle)
+					If ballpos > 0.65 Then  Ycoef = LinearEnvelope(BallData(x).Y, YcoefIn, YcoefOut)								'find safety coefficient 'ycoef' data
+				End If
+			Next
+			
+			If BallPos = 0 Then 'no ball data meaning the ball is entering and exiting pretty close to the same position, use current values.
+				BallPos = PSlope(aBall.x, FlipperStart, 0, FlipperEnd, 1)
+				If ballpos > 0.65 Then  Ycoef = LinearEnvelope(aBall.Y, YcoefIn, YcoefOut)												'find safety coefficient 'ycoef' data
+				NoCorrection = 1
+			Else
+				checkHit = 50 + (20 * BallPos) 
 
-        Public Property Get Pos 'returns % position a ball. For debug stuff.
-                dim x : for x = 0 to uBound(balls)
-                        if not IsEmpty(balls(x) ) then
-                                pos = pSlope(Balls(x).x, FlipperStart, 0, FlipperEnd, 1)
-                        End If
-                Next                
-        End Property
-
-        Public Sub ProcessBalls() 'save data of balls in flipper range
-                FlipAt = GameTime
-                dim x : for x = 0 to uBound(balls)
-                        if not IsEmpty(balls(x) ) then
-                                balldata(x).Data = balls(x)
-                        End If
-                Next
-                PartialFlipCoef = ((Flipper.StartAngle - Flipper.CurrentAngle) / (Flipper.StartAngle - Flipper.EndAngle))
-                PartialFlipCoef = abs(PartialFlipCoef-1)
-        End Sub
-        Private Function FlipperOn() : if gameTime < FlipAt+TimeDelay then FlipperOn = True : End If : End Function        'Timer shutoff for polaritycorrect
-        
-        Public Sub PolarityCorrect(aBall)
-                if FlipperOn() then 
-                        dim tmp, BallPos, x, IDX, Ycoef : Ycoef = 1
-
-                        'y safety Exit
-                        if aBall.VelY > -8 then 'ball going down
-                                RemoveBall aBall
-                                exit Sub
-                        end if
-
-                        'Find balldata. BallPos = % on Flipper
-                        for x = 0 to uBound(Balls)
-                                if aBall.id = BallData(x).id AND not isempty(BallData(x).id) then 
-                                        idx = x
-                                        BallPos = PSlope(BallData(x).x, FlipperStart, 0, FlipperEnd, 1)
-                                        if ballpos > 0.65 then  Ycoef = LinearEnvelope(BallData(x).Y, YcoefIn, YcoefOut)                                'find safety coefficient 'ycoef' data
-                                end if
-                        Next
-
-                        If BallPos = 0 Then 'no ball data meaning the ball is entering and exiting pretty close to the same position, use current values.
-                                BallPos = PSlope(aBall.x, FlipperStart, 0, FlipperEnd, 1)
-                                if ballpos > 0.65 then  Ycoef = LinearEnvelope(aBall.Y, YcoefIn, YcoefOut)                                                'find safety coefficient 'ycoef' data
-                        End If
-
-                        'Velocity correction
-                        if not IsEmpty(VelocityIn(0) ) then
-                                Dim VelCoef
-         :                         VelCoef = LinearEnvelope(BallPos, VelocityIn, VelocityOut)
-
-                                if partialflipcoef < 1 then VelCoef = PSlope(partialflipcoef, 0, 1, 1, VelCoef)
-
-                                if Enabled then aBall.Velx = aBall.Velx*VelCoef
-                                if Enabled then aBall.Vely = aBall.Vely*VelCoef
-                        End If
-
-                        'Polarity Correction (optional now)
-                        if not IsEmpty(PolarityIn(0) ) then
-                                If StartPoint > EndPoint then LR = -1        'Reverse polarity if left flipper
-                                dim AddX : AddX = LinearEnvelope(BallPos, PolarityIn, PolarityOut) * LR
-        
-                                if Enabled then aBall.VelX = aBall.VelX + 1 * (AddX*ycoef*PartialFlipcoef)
-                                'playsound "fx_knocker"
-                        End If
-                End If
-                RemoveBall aBall
-        End Sub
+				If BalltoFlip > checkHit or (PartialFlipCoef < 0.5 and BallPos > 0.22) Then
+					NoCorrection = 1
+				Else
+					NoCorrection = 0
+				End If
+			End If
+			
+			'Velocity correction
+			If Not IsEmpty(VelocityIn(0) ) Then
+				Dim VelCoef
+				VelCoef = LinearEnvelope(BallPos, VelocityIn, VelocityOut)
+				
+				'If partialflipcoef < 1 Then VelCoef = PSlope(partialflipcoef, 0, 1, 1, VelCoef)
+				
+				If Enabled Then aBall.Velx = aBall.Velx*VelCoef
+				If Enabled Then aBall.Vely = aBall.Vely*VelCoef
+			End If
+			
+			'Polarity Correction (optional now)
+			If Not IsEmpty(PolarityIn(0) ) Then
+				Dim AddX
+				AddX = LinearEnvelope(BallPos, PolarityIn, PolarityOut) * LR
+				
+				If Enabled and NoCorrection = 0 Then aBall.VelX = aBall.VelX + 1 * (AddX*ycoef*PartialFlipcoef*VelCoef)
+			End If
+			If DebugOn Then debug.print "PolarityCorrect" & " " & Name & " @ " & GameTime & " " & Round(BallPos*100) & "%" & " AddX:" & Round(AddX,2) & " Vel%:" & Round(VelCoef*100)
+		End If
+		RemoveBall aBall
+	End Sub
 End Class
 
 '******************************************************
@@ -14030,18 +14115,32 @@ Function PSlope(Input, X1, Y1, X2, Y2)        'Set up line via two points, no cl
 End Function
 
 ' Used for flipper correction
-Class spoofball 
-        Public X, Y, Z, VelX, VelY, VelZ, ID, Mass, Radius 
-        Public Property Let Data(aBall)
-                With aBall
-                        x = .x : y = .y : z = .z : velx = .velx : vely = .vely : velz = .velz
-                        id = .ID : mass = .mass : radius = .radius
-                end with
-        End Property
-        Public Sub Reset()
-                x = Empty : y = Empty : z = Empty  : velx = Empty : vely = Empty : velz = Empty 
-                id = Empty : mass = Empty : radius = Empty
-        End Sub
+Class spoofball
+	Public X, Y, Z, VelX, VelY, VelZ, ID, Mass, Radius
+	Public Property Let Data(aBall)
+		With aBall
+			x = .x
+			y = .y
+			z = .z
+			velx = .velx
+			vely = .vely
+			velz = .velz
+			id = .ID
+			mass = .mass
+			radius = .radius
+		End With
+	End Property
+	Public Sub Reset()
+		x = Empty
+		y = Empty
+		z = Empty
+		velx = Empty
+		vely = Empty
+		velz = Empty
+		id = Empty
+		mass = Empty
+		radius = Empty
+	End Sub
 End Class
 
 ' Used for flipper correction and rubber dampeners
@@ -14141,6 +14240,10 @@ End Function
 
 Function DistanceFromFlipper(ballx, bally, Flipper)
         DistanceFromFlipper = DistancePL(ballx, bally, Flipper.x, Flipper.y, Cos(Radians(Flipper.currentangle+90))+Flipper.x, Sin(Radians(Flipper.currentangle+90))+Flipper.y)
+End Function
+
+Function DistanceFromFlipperAngle(ballx, bally, Flipper, Angle)
+	DistanceFromFlipperAngle = DistancePL(ballx, bally, Flipper.x, Flipper.y, Cos(Radians(Angle + 90)) + Flipper.x, Sin(Radians(angle + 90)) + Flipper.y)
 End Function
 
 Function FlipperTrigger(ballx, bally, Flipper)
