@@ -3974,6 +3974,12 @@ Sub Table1_KeyDown(ByVal Keycode)
 		ScrollAttract
 	End if
 
+	If bAttractMode Then		'both flippers: scores of the last game
+		If keycode = LeftFlipperKey Then AttractLeftFlip = True
+		If keycode = RightFlipperKey Then AttractRightFlip = True
+		If AttractLeftFlip And AttractRightFlip Then ShowLastScores
+	End If
+
 	If keycode = PlungerKey Then
 		'debug.print "plunger" & lfpress & " " & bOpenTopGate
 		bPlungerPulled = true
@@ -4237,6 +4243,8 @@ Dim InsertCoins : InsertCoins=0
 Sub Table1_KeyUp(ByVal keycode)
 
 	if keycode = 19 then ScoreCard=0
+	If keycode = LeftFlipperKey Then AttractLeftFlip = False
+	If keycode = RightFlipperKey Then AttractRightFlip = False
 
 	If keycode = PlungerKey Then
 		Plunger.Fire
@@ -11402,7 +11410,7 @@ Sub StartAttractMode()
 	bAttractMode = True
 	DMD_Stopoverlays = False
 	bAttractModeCounter = 0
-
+	LastScoresFrame = 0
 
 	if AmbientAudio = 2 Then
 		StopSound "nebuleuse"
@@ -19102,7 +19110,41 @@ end sub
 
 Dim bAttractModeCounter, AttractVideoCounter
 
+' Last game's scores, one player at a time. Runs as part of the attract loop and
+' whenever both flippers are pressed in attract mode.
+Dim LastScoresFrame : LastScoresFrame = 0	'0 = not showing
+Dim AttractLeftFlip : AttractLeftFlip = False
+Dim AttractRightFlip : AttractRightFlip = False
+Const LastScoresFramesPerPlayer = 120		'about 2 seconds
+
+Sub ShowLastScores
+	If Not bAttractMode Or LastScoresFrame > 0 Then Exit Sub
+	If PlayersPlayingGame < 1 Then Exit Sub		'nothing played yet
+	StopVideosPlaying
+	showMissionVideo = 0
+	DMD_ShowText_Reset
+	DMD_ShowImages "attract",1,500,-1,0
+	bAttractModeCounter = 1120					'continue attract after the score page
+	LastScoresFrame = 1
+End Sub
+
+Sub DMD_LastScores
+	Dim player
+	player = (LastScoresFrame - 1) \ LastScoresFramesPerPlayer + 1
+	If player > PlayersPlayingGame Then
+		LastScoresFrame = 0
+		DMD_ShowText_Reset
+	Else
+		If (LastScoresFrame - 1) Mod LastScoresFramesPerPlayer = 0 Then
+			DMD_ShowText "PLAYER " & player,1,FontWhite3,8,False,100,2500
+			DMD_ShowText FormatScore(Score(player)),2,FontWhite3,20,False,100,2500
+		End If
+		LastScoresFrame = LastScoresFrame + 1
+	End If
+End Sub
+
 Sub DMD_Attract
+	If LastScoresFrame > 0 Then DMD_LastScores : Exit Sub
 	bAttractModeCounter = bAttractModeCounter +1
 	
 	Select Case bAttractModeCounter
@@ -19143,10 +19185,8 @@ Sub DMD_Attract
 		Case  1030 :	DMD_ShowText "HIGHSCORE 3",1,FontWhite3,7,False,100,6600
 		
 		Case  1050 : DMD_ShowText_Reset 
-		Case  1120 : DMD_ShowText "LAST PLAYER",1,FontWhite3,8,False,100,2300
-		Case  1150 : DMD_ShowText FormatScore(Score(currentplayer)),2,FontWhite3,20,True,40,1800
-		Case  1190 : DMD_ShowText FormatScore(Score(currentplayer)),2,FontWhite3,20,False,1800,1800
-		Case 1290 : DMD_ShowText_Reset
+		Case  1120 : ShowLastScores
+		Case 1125 : DMD_ShowText_Reset
 		Case 1340 : DMD_ShowText "GAME     ",1,FontWhite3,13,True,500,4500
 		Case 1355 : DMD_ShowText "     OVER",2,FontWhite3,13,True,500,4500
 		Case 1342 : if AmbientAudio = 1 then DMD_ShowText "NO SONGS FOUND",3,Font6by10W,27,False,200,3000
