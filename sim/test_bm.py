@@ -1,5 +1,6 @@
 """Build: cmake -S . -B build && cmake --build build     Run: python3 -m pytest -q
 Other script version: BM_SCRIPT=... BM_OBJECTS=... (make the list with tools/vpx_objects.py)"""
+import math
 import re
 
 import pytest
@@ -298,3 +299,100 @@ def test_startup_tune_option():
         with bm.Table(options={"Startup Tune": on}, strict=False) as t:
             t.advance(1000)
             assert (t.var("CurrentSong") == 5) == bool(on)
+
+
+# ---- nFozzy physics ----------------------------------------------------------
+def put(t, ball, **props):
+    for k, v in props.items():
+        t._cmd("ballset %d %s %s" % (ball, k, v))
+
+
+def ball_var(t, ball, prop):
+    return t.var("BallProp(%d, \"%s\")" % (ball, prop))
+
+
+@pytest.fixture
+def phys(t):
+    """One ball in play, and a way to read it."""
+    start(t)
+    t.do("Function BallProp(id, p) : Dim b : For Each b In GetBalls : If b.id = id Then BallProp = Eval(\"b.\" & p) : End If : Next : End Function")
+    t.b = t.ball()
+    return t
+
+
+def flip_shot(t, side, pos, above=30, raised=False, speed=-40):
+    """Ball at pos (0 = pivot, 1 = tip) on a flipper, flip, ball leaves the trigger. Returns velx, vely."""
+    name, trig, obj = {"L": ("LeftFlipper", "TriggerLF", "LF"), "R": ("RightFlipper", "TriggerRF", "RF")}[side]
+    x0, y0, length = (t.var(name + "." + p) for p in ("x", "y", "length"))
+    a = math.radians(t.var(name + ".startangle"))
+    put(t, t.b, x=x0 + pos * length * math.sin(a), y=y0 - pos * length * math.cos(a) - above, velx=0.0001, vely=0)
+    t.event(trig + "_Hit", t.b)
+    if raised:
+        t.do("%s.currentangle = %s.endangle" % (name, name))
+    t.do(obj + ".Fire")
+    put(t, t.b, velx=0.0001, vely=speed)
+    t.event(trig + "_UnHit", t.b)
+    result = ball_var(t, t.b, "velx"), ball_var(t, t.b, "vely")
+    t.do(name + ".RotateToStart")
+    t.advance(100)
+    return result
+
+
+@pytest.mark.parametrize("side,sign", [("L", -1), ("R", 1)])
+def test_polarity(phys, side, sign):
+    for pos, polarity, velocity in ((.5, -5.25, 1), (.8, -3, .968)):
+        vx, vy = flip_shot(phys, side, pos)
+        assert vy == pytest.approx(-40 * velocity, abs=.01)
+        assert abs(vx) == pytest.approx(-polarity * velocity, abs=.02)
+        assert vx * sign > 0  # left flipper: to the left, right flipper: to the right
+
+
+def test_no_polarity_when_far_or_raised(phys):
+    assert flip_shot(phys, "L", .5, above=90)[0] == pytest.approx(0, abs=.01)
+    assert flip_shot(phys, "L", .5, raised=True)[0] == pytest.approx(0, abs=.01)
+
+
+def catch(t, dist, parm, velx):
+    """Ball hits the left flipper at the moment it is up."""
+    t.do("LeftFlipper.currentangle = LFEndAngle : LFCount = GameTime")
+    put(t, t.b, x=t.var("LeftFlipper.x") + dist, velx=velx, vely=8)
+    t.event("LeftFlipper_Collide", t.b, parm)
+    result = ball_var(t, t.b, "velx"), ball_var(t, t.b, "vely")
+    t.do("LeftFlipper.RotateToStart")
+    t.advance(100)
+    return result
+
+
+def test_live_catch(phys):
+    assert catch(phys, 60, 4, 5) == (0, 0)                              # caught
+    assert catch(phys, 20, 4, 5) == pytest.approx((5 * .55, 8 * .55))   # near the pivot: only slowed down
+    assert catch(phys, 60, 2, 5) == (5, 8)                              # too gentle for a live catch
+
+
+def test_cradle_collision(phys):
+    t = phys
+    t.do("CreateMultiballTimer.enabled = False : AddMultiball 1")
+    t.until(lambda: len(t.in_play) == 2, 20000)
+    a, b = t.in_play
+    t.do("LeftFlipper.currentangle = LFEndAngle : Function Pick(id) : Dim q : For Each q In GetBalls : If q.id = id Then Set Pick = q : End If : Next : End Function")
+    x, y = t.var("LeftFlipper.x"), t.var("LeftFlipper.y")
+    ang = math.radians(t.var("LFEndAngle"))
+    put(t, a, x=x + 60 * math.sin(ang), y=y - 60 * math.cos(ang) - 30, velx=3, vely=4)
+    for up, want in ((True, 3 * .4), (False, 3)):
+        put(t, b, x=476, y=1000, velx=0, vely=3)
+        put(t, a, velx=3)
+        if not up:
+            t.do("LeftFlipper.currentangle = LeftFlipper.startangle")
+        t.do("OnBallBallCollision Pick(%d), Pick(%d), 5" % (a, b))
+        assert t.var("Pick(%d).velx" % a) == pytest.approx(want)
+
+
+@pytest.mark.parametrize("speed,cor", [(0, None), (3.77, .97), (15.84, .874), (56, .64)])
+def test_rubber_dampener(phys, speed, cor):
+    t = phys
+    put(t, t.b, velx=speed, vely=0, velz=0)
+    t.do("Cor.Update")
+    put(t, t.b, velx=-speed * .9 - .01, vely=0, z=40)  # any bounce; high enough to skip the target bouncer
+    t.event("dPosts_Hit", t.b, 0)
+    if cor:
+        assert abs(ball_var(t, t.b, "velx")) == pytest.approx(speed * cor, rel=.002)

@@ -152,6 +152,7 @@ static std::unordered_map<string, Obj*> g_objs;
 static std::vector<Obj*> g_balls;
 static std::vector<Obj*> g_timers;
 static Obj* g_active = nullptr;
+static std::map<Obj*, std::pair<const char*, double>> g_moving; // flippers on the move: target angle property, arrival
 static int g_ballSeq = 0;
 static std::map<string, string> g_saved; // LoadValue/SaveValue
 static std::map<string, long> g_sounds;
@@ -185,7 +186,7 @@ struct Obj : IDispatch {
    ULONG WINAPI AddRef() override { return ++refs; }
    ULONG WINAPI Release() override { return refs > 1 ? --refs : 1; } // objects live for the whole run
    HRESULT WINAPI GetTypeInfoCount(UINT* p) override { *p = 1; return S_OK; }
-   HRESULT WINAPI GetTypeInfo(UINT, LCID, ITypeInfo** t) override { *t = typeInfoFor(type); return S_OK; }
+   HRESULT WINAPI GetTypeInfo(UINT, LCID, ITypeInfo** t) override { *t = typeInfoFor(type == "Ball" ? "IBall" : type); return S_OK; }
    HRESULT WINAPI GetIDsOfNames(REFIID, LPOLESTR* n, UINT c, LCID, DISPID* ids) override
    {
       for (UINT i = 0; i < c; i++) ids[i] = intern(narrow(n[i]));
@@ -318,8 +319,8 @@ struct Obj : IDispatch {
          return true;
       }
       if (type == "Flipper") {
-         if (m == "rotatetoend") { set("currentangle", get("endangle")); return true; }
-         if (m == "rotatetostart") { set("currentangle", get("startangle")); return true; }
+         if (m == "rotatetoend") { g_moving[this] = { "endangle", g_now + 20 }; return true; } // takes time, like a real flipper
+         if (m == "rotatetostart") { g_moving[this] = { "startangle", g_now + 20 }; return true; }
       }
       if (type == "Plunger") {
          if (m == "fire" || m == "autofire") { logev("plunge", kv("obj", name)); g_stop = true; return true; }
@@ -614,6 +615,15 @@ static HRESULT createObject(const WCHAR* progid, IClassFactory*, IUnknown** obj)
 }
 
 // ---- clock ---------------------------------------------------------------
+static void moveFlippers()
+{
+   for (auto it = g_moving.begin(); it != g_moving.end();) {
+      if (it->second.second > g_now) { ++it; continue; }
+      it->first->set("currentangle", it->first->get(it->second.first));
+      it = g_moving.erase(it);
+   }
+}
+
 static void runUntil(double end, bool stoppable)
 {
    g_stop = false;
@@ -621,8 +631,9 @@ static void runUntil(double end, bool stoppable)
       Obj* best = nullptr;
       for (auto* t : g_timers)
          if (t->get(t->enabledKey()).truth() && t->next <= end && (!best || t->next < best->next)) best = t;
-      if (!best) { g_now = std::max(g_now, end); return; }
+      if (!best) { g_now = std::max(g_now, end); moveFlippers(); return; }
       g_now = std::max(g_now, best->next);
+      moveFlippers();
       best->next = g_now + best->interval();
       callScript(best->name + "_Timer", {});
       if (g_stop && stoppable) return;
