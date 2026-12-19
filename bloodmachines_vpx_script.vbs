@@ -90,6 +90,8 @@
 'RC6 iaakki - Pup Score update sub redone, DTAnim arrays reworked, MusicDir fetch changed for 10.8.
 'RC7 iaakki - pUpdateScores reworked one more time, fix shittalk, GunMotorSoundVolume bug fixed, forceFlexOn option added, optimizations for galdor battle, Apron buttonlight changed
 '2.0 iaakki - default values
+'2.1 iaakki - Last game scores of all players in attract (also with both flippers), loads without PinUP Player, wizard phase 3 and end credits ball handling,
+'			   staged flippers fixed, mission 1 award, mission 2 and 4 texts and mission 6 heartbeat corrected
 
 'SW versions to use:
 ' Desktop and cabinet: 	64bit 10.7.3
