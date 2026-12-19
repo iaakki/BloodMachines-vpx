@@ -1432,7 +1432,7 @@ Sub Table1_Init
 	vpmtimer.addtimer 2000, "PlayStartupTune '"		'the menu options are read after this sub
 
 	vpmtimer.addtimer 3000, "startb2s 4'"
-	If HasPuP Then PUPInit
+	If HasPuP Then PUPInit Else PuPOff
 End Sub
 
 Sub PlayStartupTune
@@ -21734,6 +21734,15 @@ Dim pDMDCurPage: pDMDCurPage= 0     'default page is empty.
 Dim pInAttract : pInAttract=false   'pAttract mode
 
 
+
+' VPX 10.8 and later start the PuP pack on their own when its folder matches the game name, also with HasPuP = False.
+' Asking for a pack that does not exist (pGameName) stops it, so that FlexDMD is shown.
+Sub PuPOff
+	On Error Resume Next	'PinUP Player may not be installed
+	Set PuPlayer = CreateObject("PinUpPlayer.PinDisplay")
+	PuPlayer.B2SInit "", pGameName
+	On Error Goto 0
+End Sub
 
 '*************  starts PUP system,  must be called AFTER b2s/controller running so put in last line of table1_init
 Sub PuPInit
