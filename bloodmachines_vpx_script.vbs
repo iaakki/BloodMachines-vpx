@@ -8650,7 +8650,7 @@ Sub CheckBladerunnerShot(nr)
 			End If
 
 			If TotalBladerunnerHits >= 3 Then
-				AddMissionScore 1,score_Mission1_ShotHit
+				AddMissionScore 1,score_Mission1_AllShots
 				ShowAddScoreText = FormatScore(score_Mission1_AllShots*PointMultiplier)
 				ShowAddScore = 1
 				creditblink=30
