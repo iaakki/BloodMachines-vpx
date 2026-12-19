@@ -91,7 +91,8 @@
 'RC7 iaakki - pUpdateScores reworked one more time, fix shittalk, GunMotorSoundVolume bug fixed, forceFlexOn option added, optimizations for galdor battle, Apron buttonlight changed
 '2.0 iaakki - default values
 '2.1 iaakki - Last game scores of all players in attract (also with both flippers), loads without PinUP Player, wizard phase 3 and end credits ball handling,
-'			   staged flippers fixed, mission 1 award, mission 2 and 4 texts and mission 6 heartbeat corrected
+'			   staged flippers fixed, mission 1 award, mission 2 and 4 texts and mission 6 heartbeat corrected,
+'			   script options added to the in-game menu (VPX 10.8)
 
 'SW versions to use:
 ' Desktop and cabinet: 	64bit 10.7.3
@@ -143,43 +144,46 @@ Const     ScorbitAlternateUUID  = 0 	' Force Alternate UUID from Windows Machine
 
 '/////////////////////-----Other Options-----////////////////////
 
+' Options set with "Dim" are also in the in-game menu (F12) with VPX 10.8 or later, see Table1_OptionEvent.
+' The values here are the defaults. A value changed in the menu is saved in the table's ini file and wins over these.
 
-Const PlungerLaneStyle = 2			'1 - debris, 2 - grill
-Const FlipperStyle = 1				'1 - purple logo, 2 - white, 3 - red logo
+
+Dim PlungerLaneStyle : PlungerLaneStyle = 2			'1 - debris, 2 - grill
+Dim FlipperStyle : FlipperStyle = 1				'1 - purple logo, 2 - white, 3 - red logo
 Const PinCabRailsColor = 1			'1 - Black, 2 - Red
-Const DMDColor = 2					'1 - Orange, 2 - Red, 3 - White 
+Dim DMDColor : DMDColor = 2					'1 - Orange, 2 - Red, 3 - White 
 
-Const VolumeDial = 0.8				'Recommended values should be no greater than 1.
+Dim VolumeDial : VolumeDial = 0.8				'Recommended values should be no greater than 1.
 
-Const MusicVol = 0.25				'Separate setting that only affects music volume. Range from 0 to 1. 
+Dim MusicVol : MusicVol = 0.25				'Separate setting that only affects music volume. Range from 0 to 1. 
 '--> 'Default play mode plays 3 different really mellow tunes. Missions and MB's have more uplifting tunes.
-Const StartupTune = true			'Play some opening tune after loading the game, I prefer you to disable this after you are sure you hear the music correctly
-Const CalloutVol = 1				'Separate setting that only affects verbal callout volume. Range from 0 to 1
+Dim StartupTune : StartupTune = true			'Play some opening tune after loading the game, I prefer you to disable this after you are sure you hear the music correctly
+Dim CalloutVol : CalloutVol = 1				'Separate setting that only affects verbal callout volume. Range from 0 to 1
 
-Const DynamicBallShadowsOn = 1		'0 = no dynamic ball shadow, 1 = enable dynamic ball shadow
-Const AmbientBallShadowOn = 1		'0 = Static shadow under ball ("flasher" image, like JP's)
+Dim DynamicBallShadowsOn : DynamicBallShadowsOn = 1		'0 = no dynamic ball shadow, 1 = enable dynamic ball shadow
+Dim AmbientBallShadowOn : AmbientBallShadowOn = 1		'0 = Static shadow under ball ("flasher" image, like JP's)
  									'1 = Moving ball shadow ("primitive" object, like ninuzzu's) - This is the only one that shows up on the pf when in ramps and fades when close to lights!
  									'2 = flasher image shadow, but it moves like ninuzzu's
 
-Const FlasherBloomsEnabled = true	'true/false: Enabled and disables FlasherBlooms. Disable for performance
-Const PupilLatency = True			'true/false: Enabled and disables Pupil Latency lighting feature.  
-Const bInsertBlooms = True			'true/false: Enabled and disables insert blooms lighting feature.  
+Dim FlasherBloomsEnabled : FlasherBloomsEnabled = true	'true/false: Enabled and disables FlasherBlooms. Disable for performance
+Dim PupilLatency : PupilLatency = True			'true/false: Enabled and disables Pupil Latency lighting feature.  
+Dim bInsertBlooms : bInsertBlooms = True			'true/false: Enabled and disables insert blooms lighting feature.  
 Dim Insert_Bloom_x_GIon : Insert_Bloom_x_GIon = 0.05	'Higher value, higher bloom
 
 Const ballbrightnessMax = 170		'ball max brightness 0-255
 Const ballbrightnessMin = 100		'ball min brightness 0-255
 
-Const OptionWarmGi = False          'Set true for a bit more warm default GI
-const bSlingSpin = false 			'Sling corner spin feature. This is a random thing that happens with pinball.
+Dim OptionWarmGi : OptionWarmGi = False          'Set true for a bit more warm default GI
+Dim bSlingSpin : bSlingSpin = false 			'Sling corner spin feature. This is a random thing that happens with pinball.
 
 Const ResetHighscores = False	'Set to True, start game , and close it down and put this back on False !!!
 
-Const StagedFlipperMod = 0 			'0 = not staged, 1 - staged (dual leaf switches)
+Dim StagedFlipperMod : StagedFlipperMod = 0 			'0 = not staged, 1 - staged (dual leaf switches)
 Const KeyUpperLeft = 30 			'A-key is the default bind for top flipper
 
 '/////////////////////-----BallRoll Sound Amplification -----/////////////////////
 Const BallRollVolume = 0.5 			'Level of ball rolling volume. Value between 0 and 1
-Const RampRollVolume = 0.5 			'Level of ramp rolling volume. Value between 0 and 1
+Dim RampRollVolume : RampRollVolume = 0.5 			'Level of ramp rolling volume. Value between 0 and 1
 
 Const AmbientAudioVolume = 0.00004	'Ambient volume. When no music available, the table will play ambient audio.
 
@@ -193,7 +197,7 @@ Const KeepDOFLogs = False 	'set True to save DOF logs. KeepLogs must also be Tru
 '//  1 = Shaker motor enabled for Sound/SSF only
 '//  2 = Shaker motor enabled for DOF only
 '//  3 = Shaker motor enabled for DOF + Sound/SSF
-Const ShakerMotor = 3
+Dim ShakerMotor : ShakerMotor = 3
 '
 '
 '//  ShakerIntensity:
@@ -201,9 +205,9 @@ Const ShakerMotor = 3
 '//  "Low"
 '//  "Normal"
 '//  "High
-Const ShakerIntensity = "Low"
+Dim ShakerIntensity : ShakerIntensity = "Low"
 
-Const GunMotorSoundLevel = 0.7
+Dim GunMotorSoundLevel : GunMotorSoundLevel = 0.7
 
 dim ScorbitActive
 'This should point to the path where all the original sound track music is placed
@@ -250,28 +254,34 @@ Dim CabinetMode, DesktopMode: DesktopMode = Table1.ShowDT
 If Not DesktopMode and VRRoom=0 Then CabinetMode=1 Else CabinetMode=0
 
 
-if PlungerLaneStyle = 1 Then
-	pPlungerlaneMetal1.visible = true
-	pPlungerlaneMetalRefl1.visible = true
-	pPlungerlaneMetal2.visible = false
-	pPlungerlaneMetalRefl2.visible = false
-	plFlash1.TransmissionScale = 0.2
-	plFlash2.TransmissionScale = 0.2
-	plFlash3.TransmissionScale = 0.2
-Else
-	pPlungerlaneMetal1.visible = false
-	pPlungerlaneMetalRefl1.visible = False
-	pPlungerlaneMetal2.visible = true
-	pPlungerlaneMetalRefl2.visible = true
-	plFlash1.TransmissionScale = 0
-	plFlash2.TransmissionScale = 0
-	plFlash3.TransmissionScale = 0
-end if
+ApplyPlungerLaneStyle
+ApplyFlipperStyle
 
+Sub ApplyPlungerLaneStyle
+	if PlungerLaneStyle = 1 Then
+		pPlungerlaneMetal1.visible = true
+		pPlungerlaneMetalRefl1.visible = true
+		pPlungerlaneMetal2.visible = false
+		pPlungerlaneMetalRefl2.visible = false
+		plFlash1.TransmissionScale = 0.2
+		plFlash2.TransmissionScale = 0.2
+		plFlash3.TransmissionScale = 0.2
+	Else
+		pPlungerlaneMetal1.visible = false
+		pPlungerlaneMetalRefl1.visible = False
+		pPlungerlaneMetal2.visible = true
+		pPlungerlaneMetalRefl2.visible = true
+		plFlash1.TransmissionScale = 0
+		plFlash2.TransmissionScale = 0
+		plFlash3.TransmissionScale = 0
+	end if
+End Sub
 
-lflip.image = "flippers0" & FlipperStyle
-LFlip1.image = "flippers0" & FlipperStyle
-rflip.image = "flippers0" & FlipperStyle
+Sub ApplyFlipperStyle
+	lflip.image = "flippers0" & FlipperStyle
+	LFlip1.image = "flippers0" & FlipperStyle
+	rflip.image = "flippers0" & FlipperStyle
+End Sub
 
 if PinCabRailsColor = 1 Then
 	Pincab_Rails.material = "Metal_Black_Powdercoat"
@@ -622,15 +632,19 @@ End Sub
 
 dim RampGiColor
 
+Sub SetWhiteGi
+	if OptionWarmGi then
+		SetGiColor rgb(255,200,160) , rgb(255,197,143)
+	else
+		SetGiColor rgb(250,220,200) , rgb(255,210,163)
+	end if
+End Sub
+
 Sub Gicolortimer_Timer
 	GIcolortimer.enabled=False
 	Select Case GI_NewColor
 		Case "white"
-            if OptionWarmGi then
-            	SetGiColor rgb(255,200,160) , rgb(255,197,143)
-            else
-                SetGiColor rgb(250,220,200) , rgb(255,210,163)
-            end if
+			SetWhiteGi
 			FlReinitBumper 1, "white"
 			FlReinitBumper 2, "white"
 			FlReinitBumper 3, "white"
@@ -1415,10 +1429,111 @@ Sub Table1_Init
 		Slammed = false
 	end if
 
-	if StartupTune then vpmtimer.addtimer 2000, "PlaySong 5'"
+	vpmtimer.addtimer 2000, "PlayStartupTune '"		'the menu options are read after this sub
 
 	vpmtimer.addtimer 3000, "startb2s 4'"
 	If HasPuP Then PUPInit
+End Sub
+
+Sub PlayStartupTune
+	If StartupTune Then PlaySong 5
+End Sub
+
+Sub ApplyDMDColor
+	Select Case DMDColor
+		Case 1: FlexDMD.Color = RGB(255, 88, 32)
+		Case 2: FlexDMD.Color = RGB(200, 10, 10)
+		Case 3: FlexDMD.Color = RGB(250, 250, 250)
+	End Select
+End Sub
+
+'*****************************************************************************************************************************************
+' In-game options menu (VPX 10.8 or later). Older versions never call this and use the values at the top of the script.
+' eventId: 0 = table started, right after Table1_Init, 1 = option changed, 2 = options reset, 3 = menu closed
+'*****************************************************************************************************************************************
+Dim PreRenderOff : PreRenderOff = False
+
+Sub Table1_OptionEvent(ByVal eventId)
+	Dim v, x, i
+
+	If eventId = 1 And Not PreRenderOff Then PreRenderOff = True : DisableStaticPreRendering = True		'show changes of static parts at once
+
+	'--- Sound
+	MusicVol = Table1.Option("Music Volume", 0, 1, 0.01, 0.25, 1)
+	oPlayer1.settings.volume = MusicVol*100
+	oPlayer2.settings.volume = MusicVol*100
+	CalloutVol = Table1.Option("Callout Volume", 0, 1, 0.01, 1, 1)
+	VolumeDial = Table1.Option("Mechanical Sound Volume", 0, 1, 0.01, 0.8, 1)
+	RampRollVolume = Table1.Option("Ramp Roll Volume", 0, 1, 0.01, 0.5, 1)
+	GunMotorSoundLevel = Table1.Option("Gun Motor Volume", 0, 1, 0.01, 0.7, 1)
+	StartupTune = (Table1.Option("Startup Tune", 0, 1, 1, 1, 0, Array("Off", "On")) = 1)
+
+	v = Table1.Option("Shaker Motor", 0, 3, 1, 3, 0, Array("Off", "Sound", "DOF", "DOF and Sound"))
+	x = Array("Low", "Normal", "High")(Table1.Option("Shaker Intensity", 0, 2, 1, 0, 0, Array("Low", "Normal", "High")))
+	If v <> ShakerMotor Or x <> ShakerIntensity Then
+		For i = 1 To 3 : StopSound Cartridge_Table_Specifics & "_Shaker_Level_0" & i & "_RampUp_and_Loop" : Next
+		ShakerMotor = v
+		ShakerIntensity = x
+	End If
+
+	'--- Looks
+	v = Table1.Option("DMD Color", 1, 3, 1, 2, 0, Array("Orange", "Red", "White"))
+	If v <> DMDColor Then DMDColor = v : ApplyDMDColor
+
+	v = Table1.Option("Flipper Style", 1, 3, 1, 1, 0, Array("Purple Logo", "White", "Red Logo"))
+	If v <> FlipperStyle Then FlipperStyle = v : ApplyFlipperStyle
+
+	v = Table1.Option("Plunger Lane Style", 1, 2, 1, 2, 0, Array("Debris", "Grill"))
+	If v <> PlungerLaneStyle Then PlungerLaneStyle = v : ApplyPlungerLaneStyle
+
+	v = (Table1.Option("Warm GI", 0, 1, 1, 0, 0, Array("Off", "On")) = 1)
+	If v <> OptionWarmGi Then
+		OptionWarmGi = v
+		If GI_NewColor = "white" And Not GIcolortimer.enabled Then SetWhiteGi
+	End If
+
+	'--- Effects
+	DynamicBallShadowsOn = Table1.Option("Dynamic Ball Shadows", 0, 1, 1, 1, 0, Array("Off", "On"))
+	v = Table1.Option("Ambient Ball Shadow", 0, 2, 1, 1, 0, Array("Static", "Moving", "Moving Flasher"))
+	If v <> AmbientBallShadowOn Or DynamicBallShadowsOn = 0 Then
+		AmbientBallShadowOn = v
+		For i = 0 To tnob		'the shadows in use come back on the next frame
+			objrtx1(i).visible = 0
+			objrtx2(i).visible = 0
+			objBallShadow(i).visible = 0
+			BallShadowA(i).visible = 0
+		Next
+	End If
+
+	FlasherBloomsEnabled = (Table1.Option("Flasher Blooms", 0, 1, 1, 1, 0, Array("Off", "On")) = 1)
+	If Not FlasherBloomsEnabled Then
+		For Each x In Array(FlasherBloomPL, FlasherBloom2, FlasherBloom4, FlasherBloom5, FlasherBloomPR) : x.visible = 0 : Next
+	End If
+
+	v = (Table1.Option("Insert Blooms", 0, 1, 1, 1, 0, Array("Off", "On")) = 1)
+	If v <> bInsertBlooms Then
+		bInsertBlooms = v
+		If v Then
+			SetInsertBlooms gilvl
+		Else
+			i = 0
+			For Each x In InsertBlooms : i = i + 1 : x.intensity = Insert_Blooms(i) : Next
+		End If
+	End If
+
+	v = (Table1.Option("Pupil Latency", 0, 1, 1, 1, 0, Array("Off", "On")) = 1)
+	If v <> PupilLatency Then
+		PupilLatency = v
+		cFlasherPupilLatencyD.state = 0 : FlasherPupilLatencyD.visible = False : pupilDcounter = 0
+		cFlasherPupilLatencyB.state = 0 : FlasherPupilLatencyB.visible = False : pupilBcounter = 0
+	End If
+
+	'--- Play
+	v = Table1.Option("Staged Flippers", 0, 1, 1, 0, 0, Array("Off", "On"))
+	If v <> StagedFlipperMod Then StagedFlipperMod = v : Flipper1.RotateToStart
+	bSlingSpin = (Table1.Option("Sling Corner Spin", 0, 1, 1, 0, 0, Array("Off", "On")) = 1)
+
+	If eventId = 3 And PreRenderOff Then PreRenderOff = False : DisableStaticPreRendering = False
 End Sub
 
 Sub Table1_Exit
@@ -1502,11 +1617,7 @@ Sub FlexDMD_init
     End If
 	SetLocale(1033)
 
-	Select Case DMDColor
-		Case 1: FlexDMD.Color = RGB(255, 88, 32)
-		Case 2: FlexDMD.Color = RGB(200, 10, 10)
-		Case 3: FlexDMD.Color = RGB(250, 250, 250)
-	End Select
+	ApplyDMDColor
 
 	if Not HasPuP then
 		With FlexDMD
