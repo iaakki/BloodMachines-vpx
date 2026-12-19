@@ -1416,7 +1416,7 @@ Sub Table1_Init
 	if StartupTune then vpmtimer.addtimer 2000, "PlaySong 5'"
 
 	vpmtimer.addtimer 3000, "startb2s 4'"
-PUPInit
+	If HasPuP Then PUPInit
 End Sub
 
 Sub Table1_Exit
