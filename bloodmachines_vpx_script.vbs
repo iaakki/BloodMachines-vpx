@@ -4005,7 +4005,7 @@ Sub Table1_KeyDown(ByVal Keycode)
 						StopAnyFlipperUpperLeftDown()
 '						RandomSoundFlipperUpperLeftReflipDOF Flipper1, 105, DOFOn
 						RandomSoundFlipperUpperLeftReflip Flipper1
-vr						'Play full flip sound
+					Else	'Play full flip sound
 '						RandomSoundFlipperUpperLeftUpFullStrokeDOF Flipper1, 105, DOFOn
 						RandomSoundFlipperUpperLeftUpFullStroke Flipper1
 					End If	
