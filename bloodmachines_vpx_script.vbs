@@ -37,14 +37,15 @@
 '	You don't need to rename the songs or edit the script if you optain the songs from BandCamp page.
 '	If you are not hearing the opening tune properly in your setup, you probably need to raise the default MusicVol.
 '
+'	Scorbit needs 3 exe files to be but into tables folder. sToken.exe and sQRCode.exe are the same as previous Scorbit tables.
+'	QRView.exe sources are at: https://github.com/iaakki/VPXQRView
+'	Remember to unblock these files
+'
 '	This table requires FlexDMD v1.8.0 at least
 '	https://github.com/vbousquet/flexdmd/releases/
 '
-'	This table requires VPX 10.7 Final at least
-'	https://github.com/vpinball/vpinball/releases/download/v10.7.0-367-e242d7c/Main.Download.Minimal.-.VPinballX7_Minimal.zip
-'
-'	Or for new comers you may use the all-in-one installer that installs a working FlexDMD too
-'	https://github.com/vpinball/vpinball/releases/download/v10.7.0-367-e242d7c/Main.Download.All-In-One-Installer.-.VPX7setup.zip
+'	This table requires VPX 10.7.3 at least
+'	https://github.com/vpinball/vpinball/releases/tag/10.7.3
 '
 '	Watch the film on Shudder
 '	https://www.shudder.com/series/watch/blood-machines/033e95260abc2604?season=1
@@ -86,12 +87,14 @@
 'RC3 iaakki - Fix floor effects to not appear without vrroom, scorbit fixed one more time, qrview binary updated
 'RC4 iaakki - Music player fixed, platform added to vr collection, floor height adjusted
 'RC5 iaakki - Fixed EB handling in wizard, InsertBlooms balanced and added as option, slight tweak to vpx 10.8 hatch, wizard tester ON 
+'RC6 iaakki - Pup Score update sub redone, DTAnim arrays reworked, MusicDir fetch changed for 10.8.
+'RC7 iaakki - pUpdateScores reworked one more time, fix shittalk, GunMotorSoundVolume bug fixed, forceFlexOn option added, optimizations for galdor battle, Apron buttonlight changed
+'2.0 iaakki - default values
 
-
-
-'Minumum VPX versions to use:
+'SW versions to use:
 ' Desktop and cabinet: 	64bit 10.7.3
 ' VR: 					64bit 10.8 rev814
+' FlexDMD 1.8.0
 
 
 Option Explicit
@@ -101,7 +104,8 @@ Randomize
 '  FlexDmd or PupDmd
 '**************************
 	
-Const HasPuP = false  ' False=FlexDMD (default) , True=PUPDMD
+Const HasPuP = false  		'False=FlexDMD (default) , True=PUPDMD
+Const forceFlexOn = false	'This is used for pup option 6 that enables Flex and Pup at the same time
 
 '**************************
 '   PinUp Player USER Config
@@ -147,7 +151,7 @@ Const VolumeDial = 0.8				'Recommended values should be no greater than 1.
 
 Const MusicVol = 0.25				'Separate setting that only affects music volume. Range from 0 to 1. 
 '--> 'Default play mode plays 3 different really mellow tunes. Missions and MB's have more uplifting tunes.
-Const StartupTune = false			'Play some opening tune after loading the game, I prefer you to disable this after you are sure you hear the music correctly
+Const StartupTune = true			'Play some opening tune after loading the game, I prefer you to disable this after you are sure you hear the music correctly
 Const CalloutVol = 1				'Separate setting that only affects verbal callout volume. Range from 0 to 1
 
 Const DynamicBallShadowsOn = 1		'0 = no dynamic ball shadow, 1 = enable dynamic ball shadow
@@ -181,10 +185,33 @@ Const KeepLogs = false 		'set True to save debug log file
 Const KeepDOFLogs = False 	'set True to save DOF logs. KeepLogs must also be True
 
 
+'//  ShakerMotor:
+'//  This setting will determine how will the shaker motor to be used during game play. Options:
+'//  0 = Shaker motor completely disabled (DOF+Sound/SSF)
+'//  1 = Shaker motor enabled for Sound/SSF only
+'//  2 = Shaker motor enabled for DOF only
+'//  3 = Shaker motor enabled for DOF + Sound/SSF
+Const ShakerMotor = 3
+'
+'
+'//  ShakerIntensity:
+'//  This setting allows to set the overall intensity of the shaker motor (applicable for sound/SSF). Options:
+'//  "Low"
+'//  "Normal"
+'//  "High
+Const ShakerIntensity = "Low"
+
+Const GunMotorSoundLevel = 0.7
+
 dim ScorbitActive
 'This should point to the path where all the original sound track music is placed
-'dim MusicDirectory : MusicDirectory = "C:\Visual Pinball\Music\Blood Machines OST"
-dim MusicDirectory : MusicDirectory = GetMusicFolder & "\Blood Machines OST"
+'dim MusicDirectory : MusicDirectory = "C:\Visual Pinball\Music\Blood Machines OST\"
+dim MusicDirectory
+'if VersionMinor => 8 Then
+'	MusicDirectory = musicdirectory("Blood Machines OST")	'this not working right now
+'Else
+	MusicDirectory = GetMusicFolder & "\Blood Machines OST\"
+'end if
 
 'The songs placed in the directory must bedefined here. The filenames must be correct and in this order
 dim Songs(13)
@@ -1480,6 +1507,17 @@ Sub FlexDMD_init
 	End Select
 
 	if Not HasPuP then
+		With FlexDMD
+			.GameName = cGameName
+			.TableFile = Table1.Filename & ".vpx"
+			.RenderMode = FlexDMD_RenderMode_DMD_GRAY_4
+			.Width = 128
+			.Height = 32
+			.Clear = True
+			.ProjectFolder = "./BloodMachinesDMD/"
+			.Run = true
+		End With
+	elseif forceFlexOn Then
 		With FlexDMD
 			.GameName = cGameName
 			.TableFile = Table1.Filename & ".vpx"
@@ -4340,22 +4378,6 @@ End Sub
 
 
 Sub RightMagnaTimer_Timer
-	AwardExtraBall
-	AwardExtraBall
-	cLightMission1.state = 1
-	cLightMission2.state = 1
-	cLightMission3.state = 1
-	cLightMission4.state = 1
-	cLightMission5.state = 1
-	cLightMission6.state = 1
-	cLightMission7.state = 1
-
-	cLightMimaMB.state = 1
-	cLightCoreyMB.state = 1
-	cLightTracyMB.state = 1
-
-	checkWizardStart
-
 	RightMagnaTimer.Enabled = False
 End Sub
 
@@ -4715,7 +4737,7 @@ sub TracyTimer_timer
 		'PlaySoundAt "plastichit", Primitive019
 		'PlaySound "EFX_alert3"
 		'PlaySoundAt "plastichit", Primitive019
-		PlaySoundAtLevelStatic "EFX_alert2", 0.05, Primitive019
+		PlaySoundAtLevelStatic "EFX_alert2", 0.01, Primitive019
 		TracySoundCounter = 30
 
 		ptracyCross.visible = true
@@ -7256,6 +7278,7 @@ sub StartPhase1
 	DOF 555, DOFPulse
 	cLightMissionStart1.state = 0
 	gioff
+	bStartShitTalk = False
 	if vrroom=1 then hexfloor.opacity = 1200 : hexfloor.visible = true
 	cLightKB1.uservalue = cLightKB1.state:cLightKB2.uservalue = cLightKB2.state
 	ScorbitBuildGameModes()
@@ -7484,8 +7507,8 @@ Sub CheckWizardUPFShot(nr)
 		If nr = 1 And cLightUnderPFShot1.state = 2 Then
 			cLightUnderPFShot1.state = 1
 			LightPortalRoomShotsRight
-		PuPEvent(452)
-		DOF 452, DOFPulse
+			PuPEvent(452)
+			DOF 452, DOFPulse
 		end if
 		If nr = 2 And cLightUnderPFShot2.state = 2 Then 
 			cLightUnderPFShot2.state = 1
@@ -9941,6 +9964,7 @@ Sub BlastBall_Timer()
 
 End Sub
 
+
 dim GunLastPos, GunMotorStatus
 Sub UpdateLaserGun(acurrpos)
 	GPos = acurrpos / 2.5
@@ -10372,37 +10396,6 @@ Function DistanceFast(x, y)
 	End if
 end Function
 
-'Function max(a,b)
-'	if a > b then 
-'		max = a
-'	Else
-'		max = b
-'	end if
-'end Function
-
-'Dim PI: PI = 4*Atn(1)
-
-'Function Atn2(dy, dx)
-'	If dx > 0 Then
-'		Atn2 = Atn(dy / dx)
-'	ElseIf dx < 0 Then
-'		If dy = 0 Then 
-'			Atn2 = pi
-'		Else
-'			Atn2 = Sgn(dy) * (pi - Atn(Abs(dy / dx)))
-'		end if
-'	ElseIf dx = 0 Then
-'		if dy = 0 Then
-'			Atn2 = 0
-'		else
-'			Atn2 = Sgn(dy) * pi / 2
-'		end if
-'	End If
-'End Function
-'
-'Function AnglePP(ax,ay,bx,by)
-'	AnglePP = Atn2((by - ay),(bx - ax))*180/PI
-'End Function
 
 '****** End Part B:  Code and Functions ******
 
@@ -10466,6 +10459,9 @@ rightBallReflStatus = 0 : leftBallReflStatus = 0
 
 
 Sub DynamicBSUpdate
+
+	if WizardPhase = 4 Then exit sub		'exit if galdor battle
+
 	Dim falloff:	falloff = 150			'Max distance to light sources, can be changed if you have a reason
 	Dim ShadowOpacity, ShadowOpacity2 
 	Dim s, Source, LSd, currentMat, AnotherSource, BOT, iii
@@ -10803,22 +10799,22 @@ Sub Rollingupdate()
 	If TracySpins.Enabled = True Or TracyTimer.Enabled = True Or TracyAttention.Enabled = True Then
 		if tracyDir <> 0 then
 			if tracyDir = -1 And tracyMotorState = 0 Then
-				PlaySound "FX_tracy_motor", 0, 0.2, AudioPan(Primitive021), 0, 6000, 0, 0, AudioFade(Primitive021)
+				PlaySound "FX_tracy_motor", 0, 0.1, AudioPan(Primitive021), 0, 6000, 0, 0, AudioFade(Primitive021)
 				tracyMotorState = -1
 '				debug.print "minus"
 			elseif tracyDir = 1 And tracyMotorState = 0 then
-				PlaySound "FX_tracy_motor", 0, 0.2, AudioPan(Primitive021), 0, 0, 0, 0, AudioFade(Primitive021)
+				PlaySound "FX_tracy_motor", 0, 0.1, AudioPan(Primitive021), 0, 0, 0, 0, AudioFade(Primitive021)
 				tracyMotorState = 1
 '				debug.print "pos"
 			Elseif tracyMotorState > tracyDir then
 '				debug.print "dir change"
 				StopSound "FX_tracy_motor"
-				PlaySound "fx_Tracy_Motor_Stop", 0, 0.3, AudioPan(Primitive021), 0, 0, 0, 0, AudioFade(Primitive021)
+				PlaySound "fx_Tracy_Motor_Stop", 0, 0.2, AudioPan(Primitive021), 0, 0, 0, 0, AudioFade(Primitive021)
 				tracyMotorState = 0
 			Elseif tracyMotorState < tracyDir then
 '				debug.print "dir change"
 				StopSound "FX_tracy_motor"
-				PlaySound "fx_Tracy_Motor_Stop", 0, 0.3, AudioPan(Primitive021), 6000, 0, 0, 0, AudioFade(Primitive021)
+				PlaySound "fx_Tracy_Motor_Stop", 0, 0.2, AudioPan(Primitive021), 6000, 0, 0, 0, AudioFade(Primitive021)
 				tracyMotorState = 0
 			end if
 		Else
@@ -11639,9 +11635,9 @@ initPlayer
 sub initPlayer
 	if Not fso.FolderExists(MusicDirectory) Then
 		'InfoBox.text = "Music path: " & MusicDirectory & " not found. Checking default path."
-		MusicDirectory = "C:\vPinball\VisualPinball\Music\Blood Machines OST"
+		MusicDirectory = "C:\vPinball\VisualPinball\Music\Blood Machines OST\"
 		if Not fso.FolderExists(MusicDirectory) Then
-			MusicDirectory = "D:\Visual Pinball\Music\Blood Machines OST"
+			MusicDirectory = "D:\Visual Pinball\Music\Blood Machines OST\"
 			if Not fso.FolderExists(MusicDirectory) Then
 				'InfoBox.text = "Music path: " & MusicDirectory & " not found. Go get a Music pack."
 				'msgbox "No music detected, will play ambient audio"
@@ -11678,7 +11674,7 @@ end sub
 sub PlaySong(aNro)
 	StopSong
 	CurrentSong = aNro
-	oPlayer1.URL = MusicDirectory & "\" & Songs(CurrentSong)
+	oPlayer1.URL = MusicDirectory & Songs(CurrentSong)
 	oPlayer1.settings.volume = MusicVol*100
 	oPlayer1.controls.play
 end sub
@@ -11726,12 +11722,12 @@ end sub
 sub PlaySongStartingAt(chan,aNro,seconds)
 	CurrentSong = aNro
 	If chan = 1 Then
-		oPlayer1.URL = MusicDirectory & "\" & Songs(CurrentSong)
+		oPlayer1.URL = MusicDirectory & Songs(CurrentSong)
 		oPlayer1.controls.currentPosition = seconds
 		oPlayer1.settings.volume = MusicVol*100
 		oPlayer1.controls.play
 	Elseif chan = 2 Then
-		oPlayer2.URL = MusicDirectory & "\" & Songs(CurrentSong)
+		oPlayer2.URL = MusicDirectory & Songs(CurrentSong)
 		oPlayer2.controls.currentPosition = seconds
 		oPlayer2.settings.volume = MusicVol*100
 		oPlayer2.controls.play
@@ -13120,12 +13116,14 @@ End Sub
 Sub swUnderPF1_Hit
     If Tilted Then Exit Sub
     SwitchWasHit("UnderPF")
+'	msgbox "hit left"
 	CheckWizardUPFShot 1
 End Sub
 
 Sub swUnderPF2_Hit
     If Tilted Then Exit Sub
     SwitchWasHit("UnderPF")
+'	msgbox "hit right"
 	CheckWizardUPFShot 2
 End Sub
 
@@ -14377,6 +14375,18 @@ Const DTHitSound = "" 'Drop Target Hit sound
 Const DTMass = 0.2 'Mass of the Drop Target (between 0 and 1), higher values provide more resistance
 
 
+Dim DTArray0, DTArray1, DTArray2, DTArray3, DTArray4
+Redim DTArray0(UBound(DTArray)), DTArray1(UBound(DTArray)), DTArray2(UBound(DTArray)), DTArray3(UBound(DTArray)), DTArray4(UBound(DTArray))
+
+Dim DTIdx
+For DTIdx = 0 to UBound(DTArray)
+   Set DTArray0(DTIdx) = DTArray(DTIdx)(0)
+   Set DTArray1(DTIdx) = DTArray(DTIdx)(1)
+   Set DTArray2(DTIdx) = DTArray(DTIdx)(2)
+   DTArray3(DTIdx) = DTArray(DTIdx)(3)
+   DTArray4(DTIdx) = DTArray(DTIdx)(4)
+Next
+
 '******************************************************
 '  DROP TARGETS FUNCTIONS
 '******************************************************
@@ -14386,9 +14396,9 @@ Sub DTHit(switch)
 	i = DTArrayID(switch)
 
 '	PlayTargetSound
-	DTArray(i)(4) =  DTCheckBrick(Activeball,DTArray(i)(2))
-	If DTArray(i)(4) = 1 or DTArray(i)(4) = 3 or DTArray(i)(4) = 4 Then
-		DTBallPhysics Activeball, DTArray(i)(2).rotz, DTMass
+	DTArray4(i) =  DTCheckBrick(Activeball,DTArray2(i))
+	If DTArray4(i) = 1 or DTArray4(i) = 3 or DTArray4(i) = 4 Then
+		DTBallPhysics Activeball, DTArray2(i).rotz, DTMass
 	End If
 	DoDTAnim
 	Select Case Switch
@@ -14410,7 +14420,7 @@ Sub DTRaise(switch)
 	DTWasDropped(Switch) = DTIsDropped(switch)
 	DTIsDropped(switch) = False
 
-	DTArray(i)(4) = -1
+	DTArray4(i) = -1
 	DoDTAnim
 	Select Case Switch
 		case 1: LightMystery1C.visible = true
@@ -14423,14 +14433,14 @@ Sub DTDrop(switch)
 	Dim i
 	i = DTArrayID(switch)
 
-	DTArray(i)(4) = 1
+	DTArray4(i) = 1
 	DoDTAnim
 End Sub
 
 Function DTArrayID(switch)
 	Dim i
 	For i = 0 to uBound(DTArray) 
-		If DTArray(i)(3) = switch Then DTArrayID = i:Exit Function 
+		If DTArray3(i) = switch Then DTArrayID = i:Exit Function 
 	Next
 End Function
 
@@ -14485,7 +14495,7 @@ End Function
 Sub DoDTAnim()
 	Dim i
 	For i=0 to Ubound(DTArray)
-		DTArray(i)(4) = DTAnimate(DTArray(i)(0),DTArray(i)(1),DTArray(i)(2),DTArray(i)(3),DTArray(i)(4))
+		DTArray4(i) = DTAnimate(DTArray0(i),DTArray1(i),DTArray2(i),DTArray3(i),DTArray4(i))
 	Next
 End Sub
 
@@ -15995,7 +16005,7 @@ End Sub
 
 
 Sub SoundShakerDOF(toggle, DOFstate)
-	debug.print "shaker: " & toggle
+'	debug.print "shaker: " & toggle
 	Select Case ShakerMotor
 		Case 0
 		Case 1
@@ -16438,10 +16448,11 @@ End Sub
 '////////////////////////////  BALL COLLISION SOUND  ////////////////////////////
 Sub OnBallBallCollision(ball1, ball2, velocity)
 	'debug.print "Ball Collide Volume: " & Csng(velocity) / 500 * BallWithBallCollisionSoundFactor * VolumeDial
-	if abs(ball1.vely) < 12 And abs(ball2.vely) < 12 And InRect(ball1.x, ball1.y, 246,830,446,830,446,1030,246,1030) then
-'		debug.print "exit " & velocity
-		exit sub	'don't rattle the locked balls
-	end if
+'	if abs(ball1.vely) < 12 And abs(ball2.vely) < 12 And InRect(ball1.x, ball1.y, 246,830,446,830,446,1030,246,1030) then
+''		debug.print "exit " & velocity
+'		exit sub	'don't rattle the locked balls
+'	end if
+	if WizardPhase = 4 then exit sub	'removing collision sounds for galdor battle
 	PlaySound (Cartridge_BallBallCollision & "_BallBall_Collide_" & Int(Rnd*7)+1), 0, Csng(velocity) / 500 * BallWithBallCollisionSoundFactor * VolumeDial, AudioPan(ball1), 0, Pitch(ball1), 0, 0, AudioFade(ball1)
 End Sub
 
@@ -16490,30 +16501,23 @@ Const PlayfieldRollVolumeDial = 1.0
 '//  2 = Relays positioned with GI strings (Provides sound spread from left/right/front/rear surround channels)
 Const RelaysPosition = 1
 '
-'//  ShakerMotor:
-'//  This setting will determine how will the shaker motor to be used during game play. Options:
-'//  0 = Shaker motor completely disabled (DOF+Sound/SSF)
-'//  1 = Shaker motor enabled for Sound/SSF only
-'//  2 = Shaker motor enabled for DOF only
-'//  3 = Shaker motor enabled for DOF + Sound/SSF
-Const ShakerMotor = 3
+''//  ShakerMotor:
+''//  This setting will determine how will the shaker motor to be used during game play. Options:
+''//  0 = Shaker motor completely disabled (DOF+Sound/SSF)
+''//  1 = Shaker motor enabled for Sound/SSF only
+''//  2 = Shaker motor enabled for DOF only
+''//  3 = Shaker motor enabled for DOF + Sound/SSF
+'Const ShakerMotor = 3
+''
+''
+''//  ShakerIntensity:
+''//  This setting allows to set the overall intensity of the shaker motor (applicable for sound/SSF). Options:
+''//  "Low"
+''//  "Normal"
+''//  "High
+'Const ShakerIntensity = "Low"
 '
 '
-'//  ShakerIntensity:
-'//  This setting allows to set the overall intensity of the shaker motor (applicable for sound/SSF). Options:
-'//  "Low"
-'//  "Normal"
-'//  "High
-Const ShakerIntensity = "Normal"
-'
-'
-'//  BeaconMotor:
-'//  This setting will determine if the beacon motor is used during game play. Options:
-'//  0 = Beacon motor completely disabled (DOF+Sound/SSF)
-'//  1 = Beacon motor enabled for Sound/SSF only
-'//  2 = Beacon motor enabled for DOF only
-'//  3 = Beacon motor enabled for DOF + Sound/SSF
-Const BeaconMotor = 0
 '////////////////////////////////////////////////////////////////////////////////
 '////          End of Fleep Mechanical Sounds Options                        ////
 '////////////////////////////////////////////////////////////////////////////////
@@ -21415,31 +21419,30 @@ Dim pInAttract : pInAttract=false   'pAttract mode
 '*************  starts PUP system,  must be called AFTER b2s/controller running so put in last line of table1_init
 Sub PuPInit
 
-Set PuPlayer = CreateObject("PinUpPlayer.PinDisplay")   
-PuPlayer.B2SInit "", pGameName
+	Set PuPlayer = CreateObject("PinUpPlayer.PinDisplay")   
+	PuPlayer.B2SInit "", pGameName
 
-if (PuPDMDDriverType=pDMDTypeReal) and (useRealDMDScale=1) Then 
-       PuPlayer.setScreenEx pDMD,0,0,128,32,0  'if hardware set the dmd to 128,32
-End if
-
-
-PuPlayer.LabelInit pDMD
+	if (PuPDMDDriverType=pDMDTypeReal) and (useRealDMDScale=1) Then 
+		PuPlayer.setScreenEx pDMD,0,0,128,32,0  'if hardware set the dmd to 128,32
+	End if
 
 
-if PuPDMDDriverType=pDMDTypeReal then
-Set PUPDMDObject = CreateObject("PUPDMDControl.DMD") 
-PUPDMDObject.DMDOpen
-PUPDMDObject.DMDPuPMirror
-PUPDMDObject.DMDPuPTextMirror
-PuPlayer.SendMSG "{ ""mt"":301, ""SN"": 1, ""FN"":33 }"             'set pupdmd for mirror and hide behind other pups
-PuPlayer.SendMSG "{ ""mt"":301, ""SN"": 1, ""FN"":32, ""FQ"":3 }"   'set no antialias on font render if real
-END IF
+	PuPlayer.LabelInit pDMD
 
 
-pSetPageLayouts
+	if PuPDMDDriverType=pDMDTypeReal then
+		Set PUPDMDObject = CreateObject("PUPDMDControl.DMD") 
+		PUPDMDObject.DMDOpen
+		PUPDMDObject.DMDPuPMirror
+		PUPDMDObject.DMDPuPTextMirror
+		PuPlayer.SendMSG "{ ""mt"":301, ""SN"": 1, ""FN"":33 }"             'set pupdmd for mirror and hide behind other pups
+		PuPlayer.SendMSG "{ ""mt"":301, ""SN"": 1, ""FN"":32, ""FQ"":3 }"   'set no antialias on font render if real
+	END IF
 
-pDMDSetPage(pDMDBlank)   'set blank text overlay page.
-pDMDStartUP				 ' firsttime running for like an startup video..
+	pSetPageLayouts
+
+	pDMDSetPage(pDMDBlank)   'set blank text overlay page.
+	pDMDStartUP				 ' firsttime running for like an startup video..
 End Sub 'end PUPINIT
 
 
@@ -21447,166 +21450,166 @@ End Sub 'end PUPINIT
 'PinUP Player DMD Helper Functions
 
 Sub pDMDLabelHide(labName)
-If HasPuP=False then exit Sub
-PuPlayer.LabelSet pDMD,labName,"",0,""   
+	If HasPuP=False then exit Sub
+	PuPlayer.LabelSet pDMD,labName,"",0,""   
 end sub
 
 
 
 
 Sub pDMDScrollBig(msgText,timeSec,mColor)
-If HasPuP=False then exit Sub
-PuPlayer.LabelShowPage pDMD,2,timeSec,""
-PuPlayer.LabelSet pDMD,"Splash",msgText,0,"{'mt':1,'at':2,'xps':1,'xpe':-1,'len':" & (timeSec*1000000) & ",'mlen':" & (timeSec*1000) & ",'tt':0,'fc':" & mColor & "}"
+	If HasPuP=False then exit Sub
+	PuPlayer.LabelShowPage pDMD,2,timeSec,""
+	PuPlayer.LabelSet pDMD,"Splash",msgText,0,"{'mt':1,'at':2,'xps':1,'xpe':-1,'len':" & (timeSec*1000000) & ",'mlen':" & (timeSec*1000) & ",'tt':0,'fc':" & mColor & "}"
 end sub
 
 Sub pDMDScrollBigV(msgText,timeSec,mColor)
-If HasPuP=False then exit Sub
-PuPlayer.LabelShowPage pDMD,2,timeSec,""
-PuPlayer.LabelSet pDMD,"Splash",msgText,0,"{'mt':1,'at':2,'yps':1,'ype':-1,'len':" & (timeSec*1000000) & ",'mlen':" & (timeSec*1000) & ",'tt':0,'fc':" & mColor & "}"
+	If HasPuP=False then exit Sub
+	PuPlayer.LabelShowPage pDMD,2,timeSec,""
+	PuPlayer.LabelSet pDMD,"Splash",msgText,0,"{'mt':1,'at':2,'yps':1,'ype':-1,'len':" & (timeSec*1000000) & ",'mlen':" & (timeSec*1000) & ",'tt':0,'fc':" & mColor & "}"
 end sub
 
 
 Sub pDMDSplashScore(msgText,timeSec,mColor)
-If HasPuP=False then exit Sub
-PuPlayer.LabelSet pDMD,"MsgScore",msgText,0,"{'mt':1,'at':1,'fq':250,'len':"& (timeSec*1000) &",'fc':" & mColor & "}"
+	If HasPuP=False then exit Sub
+	PuPlayer.LabelSet pDMD,"MsgScore",msgText,0,"{'mt':1,'at':1,'fq':250,'len':"& (timeSec*1000) &",'fc':" & mColor & "}"
 end Sub
 
 Sub pDMDSplashScoreScroll(msgText,timeSec,mColor)
-If HasPuP=False then exit Sub
-PuPlayer.LabelSet pDMD,"MsgScore",msgText,0,"{'mt':1,'at':2,'xps':1,'xpe':-1,'len':"& (timeSec*1000) &", 'mlen':"& (timeSec*1000) &",'tt':0, 'fc':" & mColor & "}"
+	If HasPuP=False then exit Sub
+	PuPlayer.LabelSet pDMD,"MsgScore",msgText,0,"{'mt':1,'at':2,'xps':1,'xpe':-1,'len':"& (timeSec*1000) &", 'mlen':"& (timeSec*1000) &",'tt':0, 'fc':" & mColor & "}"
 end Sub
 
 Sub pDMDZoomBig(msgText,timeSec,mColor)  'new Zoom
-If HasPuP=False then exit Sub
-PuPlayer.LabelShowPage pDMD,2,timeSec,""
-PuPlayer.LabelSet pDMD,"Splash",msgText,0,"{'mt':1,'at':3,'hstart':5,'hend':80,'len':" & (timeSec*1000) & ",'mlen':" & (timeSec*500) & ",'tt':5,'fc':" & mColor & "}"
+	If HasPuP=False then exit Sub
+	PuPlayer.LabelShowPage pDMD,2,timeSec,""
+	PuPlayer.LabelSet pDMD,"Splash",msgText,0,"{'mt':1,'at':3,'hstart':5,'hend':80,'len':" & (timeSec*1000) & ",'mlen':" & (timeSec*500) & ",'tt':5,'fc':" & mColor & "}"
 end sub
 
 Sub pDMDTargetLettersInfo(msgText,msgInfo, timeSec)  'msgInfo = '0211'  0= layer 1, 1=layer 2, 2=top layer3.
 'this function is when you want to hilite spelled words.  Like B O N U S but have O S hilited as already hit markers... see example.
-If HasPuP=False then exit Sub
-PuPlayer.LabelShowPage pDMD,5,timeSec,""  'show page 5
-Dim backText
-Dim middleText
-Dim flashText
-Dim curChar
-Dim i
-Dim offchars:offchars=0
-Dim spaces:spaces=" "  'set this to 1 or more depends on font space width.  only works with certain fonts
-                          'if using a fixed font width then set spaces to just one space.
+	If HasPuP=False then exit Sub
+	PuPlayer.LabelShowPage pDMD,5,timeSec,""  'show page 5
+	Dim backText
+	Dim middleText
+	Dim flashText
+	Dim curChar
+	Dim i
+	Dim offchars:offchars=0
+	Dim spaces:spaces=" "  'set this to 1 or more depends on font space width.  only works with certain fonts
+							  'if using a fixed font width then set spaces to just one space.
 
-For i=1 To Len(msgInfo)
-    curChar="" & Mid(msgInfo,i,1)
-    if curChar="0" Then
-            backText=backText & Mid(msgText,i,1)
-            middleText=middleText & spaces
-            flashText=flashText & spaces          
-            offchars=offchars+1
-    End If
-    if curChar="1" Then
-            backText=backText & spaces
-            middleText=middleText & Mid(msgText,i,1)
-            flashText=flashText & spaces
-    End If
-    if curChar="2" Then
-            backText=backText & spaces
-            middleText=middleText & spaces
-            flashText=flashText & Mid(msgText,i,1)
-    End If   
-Next 
+	For i=1 To Len(msgInfo)
+		curChar="" & Mid(msgInfo,i,1)
+		if curChar="0" Then
+				backText=backText & Mid(msgText,i,1)
+				middleText=middleText & spaces
+				flashText=flashText & spaces          
+				offchars=offchars+1
+		End If
+		if curChar="1" Then
+				backText=backText & spaces
+				middleText=middleText & Mid(msgText,i,1)
+				flashText=flashText & spaces
+		End If
+		if curChar="2" Then
+				backText=backText & spaces
+				middleText=middleText & spaces
+				flashText=flashText & Mid(msgText,i,1)
+		End If   
+	Next 
 
-if offchars=0 Then 'all litup!... flash entire string
-   backText=""
-   middleText=""
-   FlashText=msgText
-end if  
+	if offchars=0 Then 'all litup!... flash entire string
+	   backText=""
+	   middleText=""
+	   FlashText=msgText
+	end if  
 
-PuPlayer.LabelSet pDMD,"Back5"  ,backText  ,1,""
-PuPlayer.LabelSet pDMD,"Middle5",middleText,1,""
-PuPlayer.LabelSet pDMD,"Flash5" ,flashText ,0,"{'mt':1,'at':1,'fq':150,'len':" & (timeSec*1000) & "}"   
+	PuPlayer.LabelSet pDMD,"Back5"  ,backText  ,1,""
+	PuPlayer.LabelSet pDMD,"Middle5",middleText,1,""
+	PuPlayer.LabelSet pDMD,"Flash5" ,flashText ,0,"{'mt':1,'at':1,'fq':150,'len':" & (timeSec*1000) & "}"   
 end Sub
 
 
 Sub pDMDSetPage(pagenum)
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
     PuPlayer.LabelShowPage pDMD,pagenum,0,""   'set page to blank 0 page if want off
     PDMDCurPage=pagenum
 end Sub
 
 Sub pHideOverlayText(pDisp)
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
     PuPlayer.SendMSG "{ ""mt"":301, ""SN"": "& pDisp &", ""FN"": 34 }"             'hideoverlay text during next videoplay on DMD auto return
 end Sub
 
 
 
 Sub pDMDShowLines3(msgText,msgText2,msgText3,timeSec)
-If HasPuP=False then exit Sub
-Dim vis:vis=1
-if pLine1Ani<>"" Then vis=0
-PuPlayer.LabelShowPage pDMD,3,timeSec,""
-PuPlayer.LabelSet pDMD,"Splash3a",msgText,vis,pLine1Ani
-PuPlayer.LabelSet pDMD,"Splash3b",msgText2,vis,pLine2Ani
-PuPlayer.LabelSet pDMD,"Splash3c",msgText3,vis,pLine3Ani
+	If HasPuP=False then exit Sub
+	Dim vis:vis=1
+	if pLine1Ani<>"" Then vis=0
+	PuPlayer.LabelShowPage pDMD,3,timeSec,""
+	PuPlayer.LabelSet pDMD,"Splash3a",msgText,vis,pLine1Ani
+	PuPlayer.LabelSet pDMD,"Splash3b",msgText2,vis,pLine2Ani
+	PuPlayer.LabelSet pDMD,"Splash3c",msgText3,vis,pLine3Ani
 end Sub
 
 
 Sub pDMDShowLines2(msgText,msgText2,timeSec)
-If HasPuP=False then exit Sub
-Dim vis:vis=1
-if pLine1Ani<>"" Then vis=0
-PuPlayer.LabelShowPage pDMD,4,timeSec,""
-PuPlayer.LabelSet pDMD,"Splash4a",msgText,vis,pLine1Ani
-PuPlayer.LabelSet pDMD,"Splash4b",msgText2,vis,pLine2Ani
+	If HasPuP=False then exit Sub
+	Dim vis:vis=1
+	if pLine1Ani<>"" Then vis=0
+	PuPlayer.LabelShowPage pDMD,4,timeSec,""
+	PuPlayer.LabelSet pDMD,"Splash4a",msgText,vis,pLine1Ani
+	PuPlayer.LabelSet pDMD,"Splash4b",msgText2,vis,pLine2Ani
 end Sub
 
 Sub pDMDShowCounter(msgText,msgText2,msgText3,timeSec)
-If HasPuP=False then exit Sub
-Dim vis:vis=1
-if pLine1Ani<>"" Then vis=0
-PuPlayer.LabelShowPage pDMD,6,timeSec,""
-PuPlayer.LabelSet pDMD,"Splash6a",msgText,vis, pLine1Ani
-PuPlayer.LabelSet pDMD,"Splash6b",msgText2,vis,pLine2Ani
-PuPlayer.LabelSet pDMD,"Splash6c",msgText3,vis,pLine3Ani
+	If HasPuP=False then exit Sub
+	Dim vis:vis=1
+	if pLine1Ani<>"" Then vis=0
+	PuPlayer.LabelShowPage pDMD,6,timeSec,""
+	PuPlayer.LabelSet pDMD,"Splash6a",msgText,vis, pLine1Ani
+	PuPlayer.LabelSet pDMD,"Splash6b",msgText2,vis,pLine2Ani
+	PuPlayer.LabelSet pDMD,"Splash6c",msgText3,vis,pLine3Ani
 end Sub
 
 
 Sub pDMDShowBig(msgText,timeSec, mColor)
-If HasPuP=False then exit Sub
-Dim vis:vis=1
-if pLine1Ani<>"" Then vis=0
-PuPlayer.LabelShowPage pDMD,2,timeSec,""
-PuPlayer.LabelSet pDMD,"Splash",msgText,vis,pLine1Ani
+	If HasPuP=False then exit Sub
+	Dim vis:vis=1
+	if pLine1Ani<>"" Then vis=0
+	PuPlayer.LabelShowPage pDMD,2,timeSec,""
+	PuPlayer.LabelSet pDMD,"Splash",msgText,vis,pLine1Ani
 end sub
 
 
 Sub pDMDShowHS(msgText,msgText2,msgText3,timeSec) 'High Score
-If HasPuP=False then exit Sub
-Dim vis:vis=1
-if pLine1Ani<>"" Then vis=0
-PuPlayer.LabelShowPage pDMD,7,timeSec,""
-PuPlayer.LabelSet pDMD,"Splash7a",msgText,vis,pLine1Ani
-PuPlayer.LabelSet pDMD,"Splash7b",msgText2,vis,pLine2Ani
-PuPlayer.LabelSet pDMD,"Splash7c",msgText3,vis,pLine3Ani
+	If HasPuP=False then exit Sub
+	Dim vis:vis=1
+	if pLine1Ani<>"" Then vis=0
+	PuPlayer.LabelShowPage pDMD,7,timeSec,""
+	PuPlayer.LabelSet pDMD,"Splash7a",msgText,vis,pLine1Ani
+	PuPlayer.LabelSet pDMD,"Splash7b",msgText2,vis,pLine2Ani
+	PuPlayer.LabelSet pDMD,"Splash7c",msgText3,vis,pLine3Ani
 end Sub
 
 
 Sub pDMDSetBackFrame(fname)
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
   PuPlayer.playlistplayex pDMD,"PUPFrames",fname,0,1    
 end Sub
 
 Sub pDMDStartBackLoop(fPlayList,fname)
-If HasPuP=False then exit Sub
-  PuPlayer.playlistplayex pDMD,fPlayList,fname,0,1
-  PuPlayer.SetBackGround pDMD,1
+	If HasPuP=False then exit Sub
+	PuPlayer.playlistplayex pDMD,fPlayList,fname,0,1
+	PuPlayer.SetBackGround pDMD,1
 end Sub
 
 Sub pDMDStopBackLoop
-If HasPuP=False then exit Sub
-  PuPlayer.SetBackGround pDMD,0
-  PuPlayer.playstop pDMD
+	If HasPuP=False then exit Sub
+	PuPlayer.SetBackGround pDMD,0
+	PuPlayer.playstop pDMD
 end Sub
 
 
@@ -21643,101 +21646,103 @@ DIM pDMDVideoPlaying: pDMDVideoPlaying=false
 '****************************************   DONT TOUCH THIS CODE   ************************************************************
 
 Sub pupDMDDisplay(pEventID, pText, VideoName,TimeSec, pAni,pPriority)
-' pEventID = reference if application,  
-' pText = "text to show" separate lines by ^ in same string
-' VideoName "gameover.mp4" will play in background  "@gameover.mp4" will play and disable text during gameplay.
-' also global variable useDMDVideos=true/false if user wishes only TEXT
-' TimeSec how long to display msg in Seconds
-' animation if any 0=none 1=Flasher
-' also,  now can specify color of each line (when no animation).  "sometext|12345"  will set label to "sometext" and set color to 12345
-If HasPuP=False then exit Sub
-DIM curPos
-if pDMDCurPriority>pPriority then Exit Sub  'if something is being displayed that we don't want interrupted.  same level will interrupt.
-pDMDCurPriority=pPriority
-if timeSec=0 then timeSec=1 'don't allow page default page by accident
+	' pEventID = reference if application,  
+	' pText = "text to show" separate lines by ^ in same string
+	' VideoName "gameover.mp4" will play in background  "@gameover.mp4" will play and disable text during gameplay.
+	' also global variable useDMDVideos=true/false if user wishes only TEXT
+	' TimeSec how long to display msg in Seconds
+	' animation if any 0=none 1=Flasher
+	' also,  now can specify color of each line (when no animation).  "sometext|12345"  will set label to "sometext" and set color to 12345
+	If HasPuP=False then exit Sub
+	DIM curPos
+	if pDMDCurPriority>pPriority then Exit Sub  'if something is being displayed that we don't want interrupted.  same level will interrupt.
+	pDMDCurPriority=pPriority
+	if timeSec=0 then timeSec=1 'don't allow page default page by accident
 
 
-pLine1=""
-pLine2=""
-pLine3=""
-pLine1Ani=""
-pLine2Ani=""
-pLine3Ani=""
+	pLine1=""
+	pLine2=""
+	pLine3=""
+	pLine1Ani=""
+	pLine2Ani=""
+	pLine3Ani=""
 
 
-if pAni=1 Then  'we flashy now aren't we
-pLine1Ani="{'mt':1,'at':1,'fq':150,'len':" & (timeSec*1000) &  "}"  
-pLine2Ani="{'mt':1,'at':1,'fq':150,'len':" & (timeSec*1000) &  "}"  
-pLine3Ani="{'mt':1,'at':1,'fq':150,'len':" & (timeSec*1000) &  "}"  
-end If
+	if pAni=1 Then  'we flashy now aren't we
+		pLine1Ani="{'mt':1,'at':1,'fq':150,'len':" & (timeSec*1000) &  "}"  
+		pLine2Ani="{'mt':1,'at':1,'fq':150,'len':" & (timeSec*1000) &  "}"  
+		pLine3Ani="{'mt':1,'at':1,'fq':150,'len':" & (timeSec*1000) &  "}"  
+	end If
 
-curPos=InStr(pText,"^")   'Lets break apart the string if needed
-if curPos>0 Then 
-   pLine1=Left(pText,curPos-1) 
-   pText=Right(pText,Len(pText) - curPos)
-   
-   curPos=InStr(pText,"^")   'Lets break apart the string
-   if curPOS>0 Then
-      pLine2=Left(pText,curPos-1) 
-      pText=Right(pText,Len(pText) - curPos)
+	curPos=InStr(pText,"^")   'Lets break apart the string if needed
+	if curPos>0 Then 
+	   pLine1=Left(pText,curPos-1) 
+	   pText=Right(pText,Len(pText) - curPos)
+	   
+	   curPos=InStr(pText,"^")   'Lets break apart the string
+	   if curPOS>0 Then
+		  pLine2=Left(pText,curPos-1) 
+		  pText=Right(pText,Len(pText) - curPos)
 
-      curPos=InStr("^",pText)   'Lets break apart the string   
-      if curPos>0 Then
-         pline3=Left(pText,curPos-1) 
-      Else 
-        if pText<>"" Then pline3=pText 
-      End if 
-   Else 
-      if pText<>"" Then pLine2=pText
-   End if    
-Else 
-  pLine1=pText  'just one line with no break 
-End if
-
-
-'lets see how many lines to Show
-pNumLines=0
-if pLine1<>"" then pNumLines=pNumlines+1
-if pLine2<>"" then pNumLines=pNumlines+1
-if pLine3<>"" then pNumLines=pNumlines+1
-
-if pDMDVideoPlaying Then 
-			PuPlayer.playstop pDMD
-			pDMDVideoPlaying=False
-End if
+		  curPos=InStr("^",pText)   'Lets break apart the string   
+		  if curPos>0 Then
+			 pline3=Left(pText,curPos-1) 
+		  Else 
+			if pText<>"" Then pline3=pText 
+		  End if 
+	   Else 
+		  if pText<>"" Then pLine2=pText
+	   End if    
+	Else 
+	  pLine1=pText  'just one line with no break 
+	End if
 
 
-if (VideoName<>"") and (useDMDVideos) Then  'we are showing a splash video instead of the text.
-    
-    PuPlayer.playlistplayex pDMD,"DMDSplash",VideoName,pDMDDefVolume,pPriority  'should be an attract background (no text is displayed)
-    pDMDVideoPlaying=true
-end if 'if showing a splash video with no text
+	'lets see how many lines to Show
+	pNumLines=0
+	if pLine1<>"" then pNumLines=pNumlines+1
+	if pLine2<>"" then pNumLines=pNumlines+1
+	if pLine3<>"" then pNumLines=pNumlines+1
+
+	if pDMDVideoPlaying Then 
+		PuPlayer.playstop pDMD
+		pDMDVideoPlaying=False
+	End if
 
 
+	if (VideoName<>"") and (useDMDVideos) Then  'we are showing a splash video instead of the text.
+		
+		PuPlayer.playlistplayex pDMD,"DMDSplash",VideoName,pDMDDefVolume,pPriority  'should be an attract background (no text is displayed)
+		pDMDVideoPlaying=true
+	end if 'if showing a splash video with no text
 
 
-if StrComp(pEventID,"shownum",1)=0 Then              'check eventIDs
-    pDMDShowCounter pLine1,pLine2,pLine3,timeSec
-Elseif StrComp(pEventID,"target",1)=0 Then              'check eventIDs
-    pDMDTargetLettersInfo pLine1,pLine2,timeSec
-Elseif StrComp(pEventID,"highscore",1)=0 Then              'check eventIDs
-    pDMDShowHS pLine1,pLine2,pline3,timeSec
-Elseif (pNumLines=3) Then                'depends on # of lines which one to use.  pAni=1 will flash.
-    pDMDShowLines3 pLine1,pLine2,pLine3,TimeSec
-Elseif (pNumLines=2) Then
-    pDMDShowLines2 pLine1,pLine2,TimeSec
-Elseif (pNumLines=1) Then
-    pDMDShowBig pLine1,timeSec, curLine1Color
-Else
-    pDMDShowBig pLine1,timeSec, curLine1Color
-End if
+	if StrComp(pEventID,"shownum",1)=0 Then              'check eventIDs
+		pDMDShowCounter pLine1,pLine2,pLine3,timeSec
+	Elseif StrComp(pEventID,"target",1)=0 Then              'check eventIDs
+		pDMDTargetLettersInfo pLine1,pLine2,timeSec
+	Elseif StrComp(pEventID,"highscore",1)=0 Then              'check eventIDs
+		pDMDShowHS pLine1,pLine2,pline3,timeSec
+	Elseif (pNumLines=3) Then                'depends on # of lines which one to use.  pAni=1 will flash.
+		pDMDShowLines3 pLine1,pLine2,pLine3,TimeSec
+	Elseif (pNumLines=2) Then
+		pDMDShowLines2 pLine1,pLine2,TimeSec
+	Elseif (pNumLines=1) Then
+		pDMDShowBig pLine1,timeSec, curLine1Color
+	Else
+		pDMDShowBig pLine1,timeSec, curLine1Color
+	End if
 
-PriorityReset=TimeSec*1000
+	PriorityReset=TimeSec*1000
 End Sub 'pupDMDDisplay message
 
+'dim cUpdateCntr : cUpdateCntr = 0 
 Sub pupDMDupdate_Timer()
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	pUpdateScores    
+
+'	msgbox gametime - cUpdateCntr
+'	cUpdateCntr = gametime
 
     if PriorityReset>0 Then  'for splashes we need to reset current prioirty on timer
        PriorityReset=PriorityReset-pupDMDUpdate.interval
@@ -21758,7 +21763,7 @@ If HasPuP=False then exit Sub
 End Sub
 
 Sub PuPEvent(EventNum)
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	PuPlayer.B2SData "E"&EventNum,1  'send event to puppack driver  
 End Sub
 
@@ -21774,40 +21779,40 @@ End Sub
 '*****************************************************************
 
 Sub pSetPageLayouts
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 
-DIM dmddef
-DIM dmdalt
-DIM dmdscr
-DIM dmdfixed
-DIM	pDMD_FontScale
+	DIM dmddef
+	DIM dmdalt
+	DIM dmdscr
+	DIM dmdfixed
+	DIM	pDMD_FontScale
 
-'labelNew <screen#>, <Labelname>, <fontName>,<size%>,<colour>,<rotation>,<xalign>,<yalign>,<xpos>,<ypos>,<PageNum>,<visible>
-'***********************************************************************'
-'<screen#>, in standard we’d set this to pDMD ( or 1)
-'<Labelname>, your name of the label. keep it short no spaces (like 8 chars) although you can call it anything really. When setting the label you will use this labelname to access the label.
-'<fontName> Windows font name, this must be exact match of OS front name. if you are using custom TTF fonts then double check the name of font names.
-'<size%>, Height as a percent of display height. 20=20% of screen height.
-'<colour>, integer value of windows color.
-'<rotation>, degrees in tenths   (900=90 degrees)
-'<xAlign>, 0= horizontal left align, 1 = center horizontal, 2= right horizontal
-'<yAlign>, 0 = top, 1 = center, 2=bottom vertical alignment
-'<xpos>, this should be 0, but if you want to ‘force’ a position you can set this. it is a % of horizontal width. 20=20% of screen width.
-'<ypos> same as xpos.
-'<PageNum> IMPORTANT… this will assign this label to this ‘page’ or group.
-'<visible> initial state of label. visible=1 show, 0 = off.
+	'labelNew <screen#>, <Labelname>, <fontName>,<size%>,<colour>,<rotation>,<xalign>,<yalign>,<xpos>,<ypos>,<PageNum>,<visible>
+	'***********************************************************************'
+	'<screen#>, in standard we’d set this to pDMD ( or 1)
+	'<Labelname>, your name of the label. keep it short no spaces (like 8 chars) although you can call it anything really. When setting the label you will use this labelname to access the label.
+	'<fontName> Windows font name, this must be exact match of OS front name. if you are using custom TTF fonts then double check the name of font names.
+	'<size%>, Height as a percent of display height. 20=20% of screen height.
+	'<colour>, integer value of windows color.
+	'<rotation>, degrees in tenths   (900=90 degrees)
+	'<xAlign>, 0= horizontal left align, 1 = center horizontal, 2= right horizontal
+	'<yAlign>, 0 = top, 1 = center, 2=bottom vertical alignment
+	'<xpos>, this should be 0, but if you want to ‘force’ a position you can set this. it is a % of horizontal width. 20=20% of screen width.
+	'<ypos> same as xpos.
+	'<PageNum> IMPORTANT… this will assign this label to this ‘page’ or group.
+	'<visible> initial state of label. visible=1 show, 0 = off.
 
 
-if PuPDMDDriverType=pDMDTypeFULL THEN  'Using FULL BIG LCD PuPDMD  ************ lcd **************
+	if PuPDMDDriverType=pDMDTypeFULL THEN  'Using FULL BIG LCD PuPDMD  ************ lcd **************
 
-	'dmddef="Impact"
-	dmdalt="Rogue Hero"    
-    dmdfixed="Rogue Hero"
-	dmdscr="Rogue Hero"  'main score font
-	dmddef="Compacta Black"
-	pDMD_FontScale=1
+		'dmddef="Impact"
+		dmdalt="Rogue Hero"    
+		dmdfixed="Rogue Hero"
+		dmdscr="Rogue Hero"  'main score font
+		dmddef="Compacta Black"
+		pDMD_FontScale=1
 
-	'Page 1 (default score display)
+		'Page 1 (default score display)
 		PuPlayer.LabelNew pDMD,"Play1"   ,dmdscr,(6*pDMD_FontScale),16777215  ,0,1,1,14,87,1,0
 		PuPlayer.LabelNew pDMD,"Ball"    ,dmdscr,(5*pDMD_FontScale),16777215  ,0,1,1,89,5,1,0
 		PuPlayer.LabelNew pDMD,"MsgScore",dmddef,(45*pDMD_FontScale),33023   ,0,1,0, 0,40,1,0
@@ -21862,40 +21867,40 @@ if PuPDMDDriverType=pDMDTypeFULL THEN  'Using FULL BIG LCD PuPDMD  ************ 
 		PuPlayer.LabelNew pDMD,"Mcountdown" ,dmdscr,(5*pDMD_FontScale), 59624 ,0,1,1,83,76,1,1
 
 
-	'Page 2 (default Text Splash 1 Big Line)
+		'Page 2 (default Text Splash 1 Big Line)
 		PuPlayer.LabelNew pDMD,"Splash"  ,dmdalt,40,33023,0,1,1,0,0,2,0
 
-	'Page 3 (default Text 3 Lines)
+		'Page 3 (default Text 3 Lines)
 		PuPlayer.LabelNew pDMD,"Splash3a",dmddef,30,8454143,0,1,0,0,2,3,0
 		PuPlayer.LabelNew pDMD,"Splash3b",dmdalt,30,33023,0,1,0,0,30,3,0
 		PuPlayer.LabelNew pDMD,"Splash3c",dmdalt,25,33023,0,1,0,0,57,3,0
 
 
-	'Page 4 (default Text 2 Line)
+		'Page 4 (default Text 2 Line)
 		PuPlayer.LabelNew pDMD,"Splash4a",dmddef,40,8454143,0,1,0,0,0,4,0
 		PuPlayer.LabelNew pDMD,"Splash4b",dmddef,30,33023,0,1,2,0,75,4,0
 
-	'Page 5 (3 layer large text for overlay targets function,  must you fixed width font!
+		'Page 5 (3 layer large text for overlay targets function,  must you fixed width font!
 		PuPlayer.LabelNew pDMD,"Back5"    ,dmdfixed,80,8421504,0,1,1,0,0,5,0
 		PuPlayer.LabelNew pDMD,"Middle5"  ,dmdfixed,80,65535  ,0,1,1,0,0,5,0
 		PuPlayer.LabelNew pDMD,"Flash5"   ,dmdfixed,80,65535  ,0,1,1,0,0,5,0
 
-	'Page 6 (3 Lines for big # with two lines,  "19^Orbits^Count")
+		'Page 6 (3 Lines for big # with two lines,  "19^Orbits^Count")
 		PuPlayer.LabelNew pDMD,"Splash6a",dmddef,90,65280,0,0,0,15,1,6,0
 		PuPlayer.LabelNew pDMD,"Splash6b",dmddef,50,33023,0,1,0,60,0,6,0
 		PuPlayer.LabelNew pDMD,"Splash6c",dmddef,40,33023,0,1,0,60,50,6,0
 
-	'Page 7 (Show High Scores Fixed Fonts)
+		'Page 7 (Show High Scores Fixed Fonts)
 		PuPlayer.LabelNew pDMD,"Attract 1 Score",dmddef,(20*pDMD_FontScale),8454143,0,1,0,0,2,7,0
 		PuPlayer.LabelNew pDMD,"Splash7b",dmdfixed,(40*pDMD_FontScale),33023,0,1,0,0,20,7,0
 		PuPlayer.LabelNew pDMD,"Splash7c",dmdfixed,(40*pDMD_FontScale),33023,0,1,0,0,50,7,0
 
-	'Page 8 (Sequence Text 3 Lines)
+		'Page 8 (Sequence Text 3 Lines)
 		PuPlayer.LabelNew pDMD,"Bonus",dmddef,(20*pDMD_FontScale),16777215,0,1,1, 50,30,8,0
 		PuPlayer.LabelNew pDMD,"Btotal",dmddef,(20*pDMD_FontScale),16777215,0,1,1, 50,60,8,0
 		PuPlayer.LabelNew pDMD,"Total",dmddef,(20*pDMD_FontScale),16777215,0,1,1, 50,30,8,0
 
-	'Page 9 (Attract Text 3 Lines)
+		'Page 9 (Attract Text 3 Lines)
 		PuPlayer.LabelNew pDMD,"AttractA",dmdalt,(18*pDMD_FontScale), 16777215 ,0,1,1,50,50,9,0
 		PuPlayer.LabelNew pDMD,"Player1",dmddef,(15*pDMD_FontScale),183,0,1,1,50,35,9,0
 		PuPlayer.LabelNew pDMD,"HSNUMB",dmddef,(15*pDMD_FontScale),16777215,0,1,1,50,45,9,0
@@ -21922,13 +21927,7 @@ if PuPDMDDriverType=pDMDTypeFULL THEN  'Using FULL BIG LCD PuPDMD  ************ 
 		PuPlayer.LabelNew pDMD,"HIGHSCORE2P",dmdscr,(10*pDMD_FontScale), 16777215 ,0,1,1,50,75,9,0
 		PuPlayer.LabelNew pDMD,"HSSCORE",dmdscr,(20*pDMD_FontScale), 65021 ,0,1,1,50,30,9,0
 
-
-
-END IF  ' use PuPDMDDriver
-
-
-
-
+	END IF  ' use PuPDMDDriver
 end Sub 'page Layouts
 
 
@@ -21949,7 +21948,7 @@ end Sub 'page Layouts
 
 
 Sub pDMDStartGame	
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	pInAttract=false
 	pDMDSetPage(pScores)
 	pDMDmode="default"
@@ -21961,7 +21960,7 @@ end Sub
 
 
 Sub pDMDGameOver
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	pDMDSetPage(9)
 	pDMD_CurSequencePos=0
 	pDMD_Sequence.Interval = 500
@@ -21969,7 +21968,7 @@ If HasPuP=False then exit Sub
 end Sub
 
 Sub pAttractStart
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	pDMDSetPage(0)   'set blank text overlay page.
 	pDMDmode="attract"
 	pDMD_CurSequencePos=0
@@ -21978,7 +21977,7 @@ If HasPuP=False then exit Sub
 end Sub
 
 Sub pDMDStartUP
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	'pDMDSetPage(9):puPlayer.LabelSet pDMD,"Credits2"," Credits: " & Credits,1,""
 	'puPlayer.LabelSet pDMD,"GameOver","Game Over" ,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"	
 	'pDMDSetPage(9)
@@ -21997,7 +21996,7 @@ Dim pDMD_CurSequencePos:pDMD_CurSequencePos=0
 Dim pDMDmode: pDMDmode="default"
 
 Sub pDMD_Sequence_Timer
-If HasPuP=False then exit Sub	
+	If HasPuP=False then exit Sub	
 	PuPlayer.playlistplayex pMusic2,"PuPOverlays","pupdmd.png",100,1
 	pDMDSetPage(9):puPlayer.LabelSet pDMD,"Credits2"," Credits: " & Credits,1,""
 	pDMDSetPage(9):puPlayer.LabelSet pDMD,"GameOver","Game Over" ,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
@@ -22080,23 +22079,23 @@ If HasPuP=False then exit Sub
 
 	 if pDMDmode="go4" then
 		Select Case pDMD_CurSequencePos
-		Case 1 PuPEvent(405) :pDMD_Sequence.Interval = 500
-		Case 2 pDMDSetPage(9):puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(1)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 1",1,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 3000
-		Case 3 puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(2)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 2",1,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }"
-		Case 4 puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(3)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 3",1,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }"	
-		Case 5 puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(4)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 4",1,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }"
-		Case 6 puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(4)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 4",0,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 20
-		Case 7 PuPEvent(406):pDMD_Sequence.Interval = 1000
-		Case 8 pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSNUMB",""& FormatScore(HighScore(0)),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"GRANDCHAMP","GRAND CHAMPION",1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSINIT",""& HighScoreName(0),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 3000
-		Case 9 puPlayer.LabelSet pDMD,"HSNUMB",""& FormatScore(HighScore(1)),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"GRANDCHAMP","HIGH SCORE: 1",1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSINIT",""& HighScoreName(1),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 3000
-		Case 10 puPlayer.LabelSet pDMD,"HSNUMB",""& FormatScore(HighScore(2)),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"GRANDCHAMP","HIGH SCORE: 2",1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSINIT",""& HighScoreName(2),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 3000
-		Case 11 puPlayer.LabelSet pDMD,"HSNUMB",""& FormatScore(HighScore(2)),0,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"GRANDCHAMP","HIGH SCORE: 2",0,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSINIT",""& HighScoreName(2),0,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval =1000
-		Case 12 PuPEvent (777):pDMD_Sequence.Interval = 34000
-		Case 13 pDMD_Sequence.Interval = 1
+			Case 1 PuPEvent(405) :pDMD_Sequence.Interval = 500
+			Case 2 pDMDSetPage(9):puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(1)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 1",1,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 3000
+			Case 3 puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(2)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 2",1,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }"
+			Case 4 puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(3)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 3",1,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }"	
+			Case 5 puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(4)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 4",1,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }"
+			Case 6 puPlayer.LabelSet pDMD,"AttractA",""& FormatScore(Score(4)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':1,'xoffset':2, 'yoffset':6, 'bold':1, 'outline':2 }":puPlayer.LabelSet pDMD,"Player1","PLAYER 4",0,"{'mt':2, 'shadowcolor':7929917, 'shadowstate':1,'xoffset':2, 'yoffset':4, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 20
+			Case 7 PuPEvent(406):pDMD_Sequence.Interval = 1000
+			Case 8 pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSNUMB",""& FormatScore(HighScore(0)),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"GRANDCHAMP","GRAND CHAMPION",1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSINIT",""& HighScoreName(0),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 3000
+			Case 9 puPlayer.LabelSet pDMD,"HSNUMB",""& FormatScore(HighScore(1)),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"GRANDCHAMP","HIGH SCORE: 1",1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSINIT",""& HighScoreName(1),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 3000
+			Case 10 puPlayer.LabelSet pDMD,"HSNUMB",""& FormatScore(HighScore(2)),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"GRANDCHAMP","HIGH SCORE: 2",1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSINIT",""& HighScoreName(2),1,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval = 3000
+			Case 11 puPlayer.LabelSet pDMD,"HSNUMB",""& FormatScore(HighScore(2)),0,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"GRANDCHAMP","HIGH SCORE: 2",0,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMDSetPage(9):puPlayer.LabelSet pDMD,"HSINIT",""& HighScoreName(2),0,"{'mt':2,'shadowcolor':1184274, 'shadowstate':2,'xoffset':2, 'yoffset':3, 'bold':1, 'outline':2 }":pDMD_Sequence.Interval =1000
+			Case 12 PuPEvent (777):pDMD_Sequence.Interval = 34000
+			Case 13 pDMD_Sequence.Interval = 1
 
-		Case Else
-		pDMDSetPage(9)
-		pDMD_CurSequencePos=0
+			Case Else
+			pDMDSetPage(9)
+			pDMD_CurSequencePos=0
 		end Select
 	end if
 
@@ -22121,396 +22120,206 @@ Dim Smalldisplayscore:Smalldisplayscore = "Default"
 Dim Bstage:Bstage = "Default"
 Dim Mtimercountdown: Mtimercountdown = "Default"
 
+dim PupMissionDefault : PupMissionDefault = 0
+Dim ScoreMissionPointsDefault: ScoreMissionPointsDefault = 0
+Dim SkillPupFlashDefault: SkillPupFlashDefault = 0
 
 Sub pUpdateScores  'call this ONLY on timer 300ms is good enough
-If HasPuP=False then exit Sub
-if pDMDCurPage <> pScores then Exit Sub
-
-puPlayer.LabelSet pDMD,"Ball","Ball: " & (bpgcurrent - BallsRemaining(CurrentPlayer) + 1),1,""
-puPlayer.LabelSet pDMD,"Credits","Credits: " & Credits,1,""
-
-If PupMission= "PMission1" Then
-	puPlayer.LabelSet pDMD,"M1","" & Mission1TargetPupCount,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If PupMission= "Default" Then
-	puPlayer.LabelSet pDMD,"M1","" & Mission1TargetPupCount,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "1" Then
-	puPlayer.LabelSet pDMD,"M1P","1,000,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M1P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPointsC = "1C" Then
-	puPlayer.LabelSet pDMD,"M1PC","3,000,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPointsC = "Default" Then
-	puPlayer.LabelSet pDMD,"M1PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-
-If PupMission= "PMission2" Then
-puPlayer.LabelSet pDMD,"M2","" & Mission1TargetPupCount2,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':0, 'yoffset':3, 'bold':1, 'outline':2 }"
-End If
-
-If PupMission= "Default" Then
-	puPlayer.LabelSet pDMD,"M2","" & Mission1TargetPupCount2,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':0, 'yoffset':3, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "2" Then
-	puPlayer.LabelSet pDMD,"M2P",""& FormatNumber((LoopPupScore),0),1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M2P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPointsC = "2C" Then
-	puPlayer.LabelSet pDMD,"M2PC","3,000,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPointsC = "Default" Then
-	puPlayer.LabelSet pDMD,"M2PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-
-If PupMission= "PMission3" Then
-puPlayer.LabelSet pDMD,"M3","" & Mission1TargetPupCount3,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If PupMission= "Default" Then
-	puPlayer.LabelSet pDMD,"M3","" & Mission1TargetPupCount3,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "3" Then
-	puPlayer.LabelSet pDMD,"M3P",""& FormatNumber((ChasePupScore),0),1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M3P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPointsC = "3C" Then
-	puPlayer.LabelSet pDMD,"M3PC","2,500,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPointsC = "Default" Then
-	puPlayer.LabelSet pDMD,"M3PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-
-If PupMission= "PMission4" Then
-puPlayer.LabelSet pDMD,"M4","" & Mission1TargetPupCount4,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If PupMission= "Default" Then
-	puPlayer.LabelSet pDMD,"M4","" & Mission1TargetPupCount4,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "4a" Then
-	puPlayer.LabelSet pDMD,"M4P1","3,000,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M4P1","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "4b" Then
-	puPlayer.LabelSet pDMD,"M4P2","1,500,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M4P2","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "4c" Then
-	puPlayer.LabelSet pDMD,"M4PC","3,000,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "4c2" Then
-	puPlayer.LabelSet pDMD,"M4PC","1,500,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M4PC","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "5" Then
-	puPlayer.LabelSet pDMD,"M5P",""& FormatNumber((PortalPupScore),0),1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M5P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "5c" Then
-	puPlayer.LabelSet pDMD,"M5PC",""& FormatNumber((PortalPupScore),0) ,1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M5PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If PupMission= "PMission6" Then
-puPlayer.LabelSet pDMD,"M6","" & Mission1TargetPupCount6,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If PupMission= "Default" Then
-	puPlayer.LabelSet pDMD,"M6","" & Mission1TargetPupCount6,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "6" Then
-	puPlayer.LabelSet pDMD,"M6P","100,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M6P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "6c" Then
-	puPlayer.LabelSet pDMD,"M6PC","3,000,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M6PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "7" Then
-	puPlayer.LabelSet pDMD,"M7P","500,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M7P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "7c" Then
-	puPlayer.LabelSet pDMD,"M7PC","3,000,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If ScoreMissionPoints = "Default" Then
-	puPlayer.LabelSet pDMD,"M7PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-
-
-
-'SkillShot
-If SkillPupFlash= "1" Then
-			puPlayer.Labelset pDMD,"PS1","500,000",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
-
-End If
-
-
-If SkillPupFlash= "2" Then
-			puPlayer.Labelset pDMD,"PS2","600,000",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
-			puPlayer.Labelset pDMD,"PS2B","MIMA LOCK READY",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
-End If
-
-
-If SkillPupFlash= "3" Then
-			puPlayer.Labelset pDMD,"PS3","700,000",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
-
-End If
-
-If SkillPupFlash= "4" Then
-			puPlayer.Labelset pDMD,"PS4","800,000",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
-
-End If
-
-If SkillPupFlash= "5" Then
-			puPlayer.Labelset pDMD,"PS5","2,000,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-
-End If
-
-If SkillPupFlash= "6" Then
-			puPlayer.Labelset pDMD,"PS6","2,200,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-
-End If
-
-If SkillPupFlash= "7" Then
-			puPlayer.Labelset pDMD,"PS7","2,400,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-
-End If
-
-If SkillPupFlash= "8" Then
-			puPlayer.Labelset pDMD,"PS8","2,600,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-
-End If
-
-If SkillPupFlash= "9" Then
-			puPlayer.Labelset pDMD,"PS9","4,000,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-			puPlayer.Labelset pDMD,"PS9B","EXTRA BALL",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-End If
-
-If SkillPupFlash= "10" Then
-			puPlayer.Labelset pDMD,"PS10","4,400,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-
-End If
-
-If SkillPupFlash= "11" Then
-			puPlayer.Labelset pDMD,"PS11","4,800,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-
-End If
-
-If SkillPupFlash= "11" Then
-			puPlayer.Labelset pDMD,"PS12","5,200,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
-
-End If
-
-If SkillPupFlash= "Default" Then
+	If HasPuP=False then exit Sub
+	if pDMDCurPage <> pScores then Exit Sub
+
+	puPlayer.LabelSet pDMD,"Ball","Ball: " & (bpgcurrent - BallsRemaining(CurrentPlayer) + 1),1,""
+	puPlayer.LabelSet pDMD,"Credits","Credits: " & Credits,1,""
+
+
+
+	'missions
+	if PupMission <> "Default" then
+'		debug.print "PupMission: " & PupMission
+		Select Case PupMission
+			Case "PMission1" : puPlayer.LabelSet pDMD,"M1","" & Mission1TargetPupCount,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "PMission2" : puPlayer.LabelSet pDMD,"M2","" & Mission1TargetPupCount2,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':0, 'yoffset':3, 'bold':1, 'outline':2 }"
+			Case "PMission3" : puPlayer.LabelSet pDMD,"M3","" & Mission1TargetPupCount3,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "PMission4" : puPlayer.LabelSet pDMD,"M4","" & Mission1TargetPupCount4,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "PMission6" : puPlayer.LabelSet pDMD,"M6","" & Mission1TargetPupCount6,1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		end select
+		PupMissionDefault = 0
+	Else
+		if PupMissionDefault = 0 then
+			'default only once
+			puPlayer.LabelSet pDMD,"M1","" & Mission1TargetPupCount,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M2","" & Mission1TargetPupCount,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M3","" & Mission1TargetPupCount,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M4","" & Mission1TargetPupCount,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M6","" & Mission1TargetPupCount,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			PupMissionDefault = 1
+		end if
+	end if
+
+
+	'mission points
+	if ScoreMissionPoints <> "Default" Then
+'		debug.print "ScoreMissionPoints: " & ScoreMissionPoints
+		Select Case ScoreMissionPoints
+			Case "1" : puPlayer.LabelSet pDMD,"M1P","1,000,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "2" : puPlayer.LabelSet pDMD,"M2P",""& FormatNumber((LoopPupScore),0),1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "3" : puPlayer.LabelSet pDMD,"M3P",""& FormatNumber((ChasePupScore),0),1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "4a" : puPlayer.LabelSet pDMD,"M4P1","3,000,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "4b" : puPlayer.LabelSet pDMD,"M4P2","1,500,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "4c" : puPlayer.LabelSet pDMD,"M4PC","3,000,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "4c2" : puPlayer.LabelSet pDMD,"M4PC","1,500,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "5" : puPlayer.LabelSet pDMD,"M5P",""& FormatNumber((PortalPupScore),0),1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "5c" : puPlayer.LabelSet pDMD,"M5PC",""& FormatNumber((PortalPupScore),0) ,1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"			
+			Case "6" : puPlayer.LabelSet pDMD,"M6P","100,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "6c" : puPlayer.LabelSet pDMD,"M6PC","3,000,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "7" : puPlayer.LabelSet pDMD,"M7P","500,000",1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			Case "7c" : puPlayer.LabelSet pDMD,"M7PC","3,000,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+		end select
+		ScoreMissionPointsDefault = 0
+	Else
+		if ScoreMissionPointsDefault = 0 Then
+			puPlayer.LabelSet pDMD,"M1P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M2P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M3P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M4P1","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M4P2","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M4PC","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M5P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M5PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M6P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M6PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M7P","",0,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+			puPlayer.LabelSet pDMD,"M7PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+			ScoreMissionPointsDefault = 1
+		end if
+	end if
+
+	If ScoreMissionPointsC = "1C" Then
+		puPlayer.LabelSet pDMD,"M1PC","3,000,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf ScoreMissionPointsC = "2C" Then
+		puPlayer.LabelSet pDMD,"M2PC","3,000,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+	Elseif ScoreMissionPointsC = "3C" Then
+		puPlayer.LabelSet pDMD,"M3PC","2,500,000",1,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf ScoreMissionPointsC = "Default" Then
+		puPlayer.LabelSet pDMD,"M2PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"M1PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"M3PC","" ,0,"{'mt':2, 'shadowcolor':7667770, 'shadowstate':2,'xoffset':1, 'yoffset':8, 'bold':1, 'outline':2 }"
+	End If
+
+	'SkillShot
+	if SkillPupFlash <> "Default" Then
+'		debug.print "SkillPupFlash: " & SkillPupFlash
+		Select Case SkillPupFlash
+			Case "1" : puPlayer.Labelset pDMD,"PS1","500,000",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
+			Case "2"
+				puPlayer.Labelset pDMD,"PS2","600,000",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
+				puPlayer.Labelset pDMD,"PS2B","MIMA LOCK READY",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
+			Case "3" : puPlayer.Labelset pDMD,"PS3","700,000",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
+			Case "4" : puPlayer.Labelset pDMD,"PS4","800,000",0,"{'mt':1, 'at':1,'fq':110, 'len':999, 'fc':53760}"
+			Case "5" : puPlayer.Labelset pDMD,"PS5","2,000,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+			Case "6" : puPlayer.Labelset pDMD,"PS6","2,200,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+			Case "7" : puPlayer.Labelset pDMD,"PS7","2,400,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+			Case "8" : puPlayer.Labelset pDMD,"PS8","2,600,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+			Case "9"
+				puPlayer.Labelset pDMD,"PS9","4,000,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+				puPlayer.Labelset pDMD,"PS9B","EXTRA BALL",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+			Case "10" : puPlayer.Labelset pDMD,"PS10","4,400,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+			Case "11" : puPlayer.Labelset pDMD,"PS11","4,800,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+			Case "12" : puPlayer.Labelset pDMD,"PS12","5,200,000",0,"{'mt':1, 'at':1,'fq':80, 'len':999, 'fc':13473944}"
+		end select
+		SkillPupFlashDefault = 0
+	Else
+		if SkillPupFlashDefault = 0 Then
 			puPlayer.Labelset pDMD,"PS1","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS2","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS2B","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS3","",0,""
-End If
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS4","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS5","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS6","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS7","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS8","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS9","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS9B","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS10","",0,""
-End If
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS11","",0,""
-End If
-
-If SkillPupFlash= "Default" Then
 			puPlayer.Labelset pDMD,"PS12","",0,""
-End If
+			SkillPupFlashDefault = 1
+		end if
+	end if
 
 
-If Mtimercountdown= "1" Then
-	puPlayer.LabelSet pDMD,"Mcountdown","MISSION TIME: "& ((MissiontimeMax-MissionTimeCurrent)),1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
+	If Mtimercountdown= "1" Then
+		puPlayer.LabelSet pDMD,"Mcountdown","MISSION TIME: "& ((MissiontimeMax-MissionTimeCurrent)),1,"{'mt':2, 'shadowcolor':66, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf Mtimercountdown= "Default"  Then
+		puPlayer.LabelSet pDMD,"Mcountdown","",0,""
+	End If
 
-If Mtimercountdown= "Default"  Then
-	puPlayer.LabelSet pDMD,"Mcountdown","",0,""
-End If
+	'*************************************************************************
+	'Gamescore "Stern Style
 
-'*************************************************************************
-'Gamescore "Stern Style
+	'*************************************************************************
 
-'*************************************************************************
+	If Gameplayerup = "1" Then
+		LockPlayer2
+		LockPlayer3L 
+		LockPlayer4l 
+		puPlayer.LabelSet pDMD,"CurScore1","" &  FormatScore(Score(1)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore1","" & FormatScore(Score(1)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
 
-If Gameplayerup = "1" Then
-	LockPlayer2
-	LockPlayer3L 
-	LockPlayer4l 
-	puPlayer.LabelSet pDMD,"CurScore1","" &  FormatScore(Score(1)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore1","" & FormatScore(Score(1)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf Gameplayerup = "2" Then
+		LockPlayer1
+		LockPlayer3 
+		LockPlayer4M 
+		puPlayer.LabelSet pDMD,"CurScore2","" &  FormatScore(Score(2)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore2","" & FormatScore(Score(2)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf Gameplayerup = "3" Then
+		LockPlayer3R 
+		LockPlayer4R 
+		puPlayer.LabelSet pDMD,"CurScore3","" &  FormatScore(Score(3)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore3","" & FormatScore(Score(3)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf Gameplayerup = "4" Then
+		LockPlayer4 
+		puPlayer.LabelSet pDMD,"CurScore4","" & FormatScore(Score(4)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore4","" & FormatScore(Score(4)) ,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf Gameplayerup = "0" Then
+		puPlayer.LabelSet pDMD,"CurScore4","" & FormatScore(Score(4)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"CurScore3","" & FormatScore(Score(3)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"CurScore2","" &  FormatScore(Score(2)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"CurScore1","" &  FormatScore(Score(1)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore2l","" & FormatScore(Score(2)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	End If
 
-End If
-
-If Gameplayerup = "2" Then
-	LockPlayer1
-	LockPlayer3 
-	LockPlayer4M 
-	puPlayer.LabelSet pDMD,"CurScore2","" &  FormatScore(Score(2)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore2","" & FormatScore(Score(2)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-
-If Gameplayerup = "3" Then
-	LockPlayer3R 
-	LockPlayer4R 
-	puPlayer.LabelSet pDMD,"CurScore3","" &  FormatScore(Score(3)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore3","" & FormatScore(Score(3)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If Gameplayerup = "4" Then
-	LockPlayer4 
-	puPlayer.LabelSet pDMD,"CurScore4","" & FormatScore(Score(4)),1,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore4","" & FormatScore(Score(4)) ,0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-If Gameplayerup = "0" Then
-	puPlayer.LabelSet pDMD,"CurScore4","" & FormatScore(Score(4)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"CurScore3","" & FormatScore(Score(3)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"CurScore2","" &  FormatScore(Score(2)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"CurScore1","" &  FormatScore(Score(1)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore2l","" & FormatScore(Score(2)),0,"{'mt':2, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End If
-
-'Waiting to play
-If  GameplayerNotup= "1" Then
-	puPlayer.LabelSet pDMD,"Smallscore2","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore3","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End if
-
-If  GameplayerNotup= "2" Then
-	puPlayer.LabelSet pDMD,"Smallscore3","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End if
-
-If  GameplayerNotup= "3" Then
-	puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End if
-
-If  GameplayerNotup = "Default" Then
-	puPlayer.LabelSet pDMD,"Smallscore2","PRESS START",0,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore3","PRESS START",0,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",0,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End if
-
-If  GameplayerNotup= "6"  Then
-	puPlayer.LabelSet pDMD,"Smallscore2","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore3","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore4","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End if
-
-If  GameplayerNotup= "7"  Then
-	puPlayer.LabelSet pDMD,"Smallscore3","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	puPlayer.LabelSet pDMD,"Smallscore4","OFFLINE",1,"{'mt':2,'color':151,'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End if
-
-If  GameplayerNotup= "8"  Then
-	puPlayer.LabelSet pDMD,"Smallscore4","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-End if
+	'Waiting to play
+	If  GameplayerNotup= "1" Then
+		puPlayer.LabelSet pDMD,"Smallscore2","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore3","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf  GameplayerNotup= "2" Then
+		puPlayer.LabelSet pDMD,"Smallscore3","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf  GameplayerNotup= "3" Then
+		puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",1,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf  GameplayerNotup = "Default" Then
+		puPlayer.LabelSet pDMD,"Smallscore2","PRESS START",0,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore3","PRESS START",0,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",0,"{'mt':2,'color':37632, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf  GameplayerNotup= "6"  Then
+		puPlayer.LabelSet pDMD,"Smallscore2","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore3","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore4","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf  GameplayerNotup= "7"  Then
+		puPlayer.LabelSet pDMD,"Smallscore3","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		puPlayer.LabelSet pDMD,"Smallscore4","OFFLINE",1,"{'mt':2,'color':151,'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	ElseIf  GameplayerNotup= "8"  Then
+		puPlayer.LabelSet pDMD,"Smallscore4","OFFLINE",1,"{'mt':2,'color':151, 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+	End if
 
 End Sub
 
 
 Sub PlayersPUP 'NextPlayer
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	If CurrentPlayer =1 Then
 	Gameplayerup ="1"
 	PuPEvent(700)
@@ -22530,55 +22339,54 @@ If HasPuP=False then exit Sub
 End Sub	
 
 Sub PlayersAreInGame
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	If PlayersPlayingGame =1 Then
-	GameplayerNotup= "6"
+		GameplayerNotup= "6"
 	End If
 	If PlayersPlayingGame =2 Then
-	GameplayerNotup= "7"
+		GameplayerNotup= "7"
 	End If
 	If PlayersPlayingGame =3 Then
-	GameplayerNotup= "8"
+		GameplayerNotup= "8"
 	End If
 	If PlayersPlayingGame =4 Then
-	GameplayerNotup= "9"
+		GameplayerNotup= "9"
 	End If
 End Sub
 
 
 Sub AttractScoreNumbers
 	If PlayersPlayingGame =1 Then
-	pDMDmode="go1"
+		pDMDmode="go1"
 	End if
 	If PlayersPlayingGame =2 Then
-	pDMDmode="go2"
+		pDMDmode="go2"
 	End if
 	If PlayersPlayingGame =3 Then
-	pDMDmode="go3"
+		pDMDmode="go3"
 	End if	
 	If PlayersPlayingGame =4 Then
-	pDMDmode="go4"
+		pDMDmode="go4"
 	End if	
 End Sub
 
 
 Sub SmallScores  'checkStartGameKey
-If HasPuP=False then exit Sub
- If GameplayerNotup= "2" Then
-	puPlayer.LabelSet pDMD,"Smallscore2","PRESS START",0,"{'mt':2,'color':11842740 , 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	Player2Signin.Enabled= True
- End If
+	If HasPuP=False then exit Sub
+	If GameplayerNotup= "2" Then
+		puPlayer.LabelSet pDMD,"Smallscore2","PRESS START",0,"{'mt':2,'color':11842740 , 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		Player2Signin.Enabled= True
+	End If
 
- If GameplayerNotup= "3" Then
-	puPlayer.LabelSet pDMD,"Smallscore3","PRESS START",0,"{'mt':2,'color':11842740 , 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	Player3Signin.Enabled=True
-	
- End If
+	If GameplayerNotup= "3" Then
+		puPlayer.LabelSet pDMD,"Smallscore3","PRESS START",0,"{'mt':2,'color':11842740 , 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		Player3Signin.Enabled=True
+	End If
 
- If GameplayerNotup= "4" Then
-	puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",0,"{'mt':2,'color':11842740 , 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
-	Player4Signin.Enabled=True
- End If
+	If GameplayerNotup= "4" Then
+		puPlayer.LabelSet pDMD,"Smallscore4","PRESS START",0,"{'mt':2,'color':11842740 , 'shadowcolor':2949120, 'shadowstate':2,'xoffset':2, 'yoffset':8, 'bold':1, 'outline':2 }"
+		Player4Signin.Enabled=True
+	End If
 End Sub
 
 '*************************************************************************
@@ -22663,27 +22471,27 @@ End Sub
 'TracyBumper
 
 Sub TracyPupCount
-If HasPuP=False then exit Sub
+	If HasPuP=False then exit Sub
 	BumperHitsPup(CurrentPlayer)= BumperHitsPup(CurrentPlayer) + 1
 	If PupBumperTracy = True Then
-	Select Case BumperHitsPup(CurrentPlayer)
-	Case 1: PuPEvent(617)
-	Case 2:	PuPEvent(618)
-	Case 3: PuPEvent(619)
-	Case 4: PuPEvent(620)
-	Case 5: PuPEvent(621)
-	Case 6: PuPEvent(622)
-	Case 7: PuPEvent(623)
-	Case 8: PuPEvent(624)
-	Case 9: PuPEvent(625)
-	Case 10: PuPEvent(626)
-	Case 11: PuPEvent(627)
-	Case 12: PuPEvent(628)
-	Case 13: PuPEvent(629)
-	Case 14: PuPEvent(630)
-	Case 15: PuPEvent(631):DOF 632, DOFPulse:PupBumpertenthousand=True:BumperStages
- end Select	
-End if
+		Select Case BumperHitsPup(CurrentPlayer)
+			Case 1: PuPEvent(617)
+			Case 2:	PuPEvent(618)
+			Case 3: PuPEvent(619)
+			Case 4: PuPEvent(620)
+			Case 5: PuPEvent(621)
+			Case 6: PuPEvent(622)
+			Case 7: PuPEvent(623)
+			Case 8: PuPEvent(624)
+			Case 9: PuPEvent(625)
+			Case 10: PuPEvent(626)
+			Case 11: PuPEvent(627)
+			Case 12: PuPEvent(628)
+			Case 13: PuPEvent(629)
+			Case 14: PuPEvent(630)
+			Case 15: PuPEvent(631):DOF 632, DOFPulse:PupBumpertenthousand=True:BumperStages
+		end Select	
+	End if
 End Sub
 
 
@@ -22691,30 +22499,30 @@ Sub BumperTenthousand
 	If HasPuP=False then exit Sub
 	 BumperThousandPup(CurrentPlayer)= BumperThousandPup(CurrentPlayer) + 1
 	If PupBumpertenthousand= True Then
-	Select Case BumperThousandPup(CurrentPlayer)
-	Case 1: PuPEvent(638)
-	Case 2:	PuPEvent(639)
-	Case 3: PuPEvent(640)
-	Case 4: PuPEvent(641)
-	Case Else
-	BumperThousandPup(CurrentPlayer)=0
-	end Select
- end if
+		Select Case BumperThousandPup(CurrentPlayer)
+			Case 1: PuPEvent(638)
+			Case 2:	PuPEvent(639)
+			Case 3: PuPEvent(640)
+			Case 4: PuPEvent(641)
+			Case Else
+			BumperThousandPup(CurrentPlayer)=0
+		end Select
+	end if
 End Sub
 
 Sub BumperTwentythousand
- If HasPuP=False then exit Sub
+	 If HasPuP=False then exit Sub
 	BumperTwentyThousandPup(CurrentPlayer)= BumperTwentyThousandPup(CurrentPlayer) + 1
 	If PupBumpersuperjets = True Then
-	Select Case BumperTwentyThousandPup(CurrentPlayer)
-	Case 1: PuPEvent(634)
-	Case 2:	PuPEvent(635)
-	Case 3: PuPEvent(636)
-	Case 4: PuPEvent(637)
-	Case Else
-	BumperTwentyThousandPup(CurrentPlayer)=0
-	end Select
- end if
+		Select Case BumperTwentyThousandPup(CurrentPlayer)
+			Case 1: PuPEvent(634)
+			Case 2:	PuPEvent(635)
+			Case 3: PuPEvent(636)
+			Case 4: PuPEvent(637)
+			Case Else
+			BumperTwentyThousandPup(CurrentPlayer)=0
+		end Select
+	 end if
 End Sub
 
 
@@ -22723,27 +22531,27 @@ Sub BumperStages
 	If HasPuP=False then exit Sub
 	BumperscoringPup(CurrentPlayer)= BumperscoringPup(CurrentPlayer) + 1
 	Select Case BumperscoringPup(CurrentPlayer)
-	Case 1:	Bstage= "1" 
-	Case 2:	Bstage= "2"
- end Select	
+		Case 1:	Bstage= "1" 
+		Case 2:	Bstage= "2"
+	end Select	
 End Sub
 
 Sub Superjetsdrainreset
  If HasPuP=False then exit Sub
 	If BumperscoringPup(CurrentPlayer)=0 then 
-	PupBumperTracy = True
-	PupBumpertenthousand= False
-	PupBumpersuperjets = False
+		PupBumperTracy = True
+		PupBumpertenthousand= False
+		PupBumpersuperjets = False
 	End if
 	If BumperscoringPup(CurrentPlayer)=1 then 
-	PupBumpertenthousand= True
-	PupBumperTracy = False
-	PupBumpersuperjets = False
+		PupBumpertenthousand= True
+		PupBumperTracy = False
+		PupBumpersuperjets = False
 	End if
 	If BumperscoringPup(CurrentPlayer)>=2 Then
-	 PupBumpersuperjets = False
-	 PupBumperTracy = False
-	 PupBumpertenthousand= True		
+		 PupBumpersuperjets = False
+		 PupBumperTracy = False
+		 PupBumpertenthousand= True		
  End If
 End Sub
 
