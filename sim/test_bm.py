@@ -396,3 +396,11 @@ def test_rubber_dampener(phys, speed, cor):
     t.event("dPosts_Hit", t.b, 0)
     if cor:
         assert abs(ball_var(t, t.b, "velx")) == pytest.approx(speed * cor, rel=.002)
+
+
+def test_flex_mode_stops_pup_pack():
+    """VPX starts the pack "bloodmach" by itself; in Flex mode the script has to ask for another one to stop it."""
+    with bm.Table(pup=True) as t:
+        assert not t.var("HasPuP")
+        packs = [e["pack"] for e in t.log if e["k"] == "pup"]
+        assert packs and packs[-1].lower() != t.var("cGameName").lower()

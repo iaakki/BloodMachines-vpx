@@ -332,6 +332,7 @@ struct Obj : IDispatch {
          set("playstate", Var(m == "play" ? 3 : m == "pause" ? 2 : 1));
          return true;
       }
+      if (type == "PuP" && m == "b2sinit") { logev("pup", kv("pack", a[1].str())); return true; }
       if (type == "B2S" && m == "b2ssetdata") { logev("dof", kv("id", a[0].num()) + kv("state", a[1].num())); return true; }
       if (type == "FlexDMD" || type == "Group") {
          if (m == "lockrenderthread") { g_lockDepth++; g_lockMax = std::max(g_lockMax, g_lockDepth); return true; }
