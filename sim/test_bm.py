@@ -1,5 +1,7 @@
 """Build: cmake -S . -B build && cmake --build build     Run: python3 -m pytest -q
 Other script version: BM_SCRIPT=... BM_OBJECTS=... (make the list with tools/vpx_objects.py)"""
+import re
+
 import pytest
 
 import bm
@@ -118,7 +120,7 @@ def test_no_magna_cheat(t):
 
 
 def test_staged_flipper():
-    with bm.Table(strict=False, consts={"StagedFlipperMod": 1}) as t:
+    with bm.Table(strict=False, options={"Staged Flippers": 1}) as t:
         start(t)
         n = len(t.errors)
         t.key(t.var("KeyUpperLeft"))
@@ -242,3 +244,57 @@ def test_endless_game_is_stopped():
             while True:
                 t.var("Score(1)")
     assert t.log.maxlen
+
+
+OPTIONS = {  # menu name: (variable, all values)
+    "Music Volume": ("MusicVol", (0, .4, 1)), "Callout Volume": ("CalloutVol", (0, .4, 1)),
+    "Mechanical Sound Volume": ("VolumeDial", (0, .4, 1)), "Ramp Roll Volume": ("RampRollVolume", (0, .4, 1)),
+    "Gun Motor Volume": ("GunMotorSoundLevel", (0, .4, 1)), "Startup Tune": ("StartupTune", (0, 1)),
+    "Shaker Motor": ("ShakerMotor", (0, 1, 2, 3)), "Shaker Intensity": ("ShakerIntensity", (0, 1, 2)),
+    "DMD Color": ("DMDColor", (1, 2, 3)), "Flipper Style": ("FlipperStyle", (1, 2, 3)),
+    "Plunger Lane Style": ("PlungerLaneStyle", (1, 2)), "Warm GI": ("OptionWarmGi", (0, 1)),
+    "Dynamic Ball Shadows": ("DynamicBallShadowsOn", (0, 1)), "Ambient Ball Shadow": ("AmbientBallShadowOn", (0, 1, 2)),
+    "Flasher Blooms": ("FlasherBloomsEnabled", (0, 1)), "Insert Blooms": ("bInsertBlooms", (0, 1)),
+    "Pupil Latency": ("PupilLatency", (0, 1)), "Staged Flippers": ("StagedFlipperMod", (0, 1)),
+    "Sling Corner Spin": ("bSlingSpin", (0, 1))}
+
+
+def test_option_defaults_match_script(t):
+    """Without saved options nothing changes from the values at the top of the script."""
+    for line in t.source[:250]:
+        m = re.match(r"Dim (\w+) : \1 = ([^'\s]+)", line)
+        if m and m.group(1) in [v for v, _ in OPTIONS.values()]:
+            assert t.var("%s = %s" % m.groups()) or abs(t.var(m.group(1)) - float(m.group(2))) < 1e-6, line
+    assert not [e for e in t.log if e["k"] == "bad-option"]
+
+
+def test_options_change_during_game(t):
+    start(t)
+    for name, (var, values) in OPTIONS.items():
+        before, seen = t.var(var), set()
+        for v in values:
+            t.option(name, v)
+            t.ramp()
+            seen.add(t.var(var))
+        assert len(seen) == len(values), name
+    assert t.in_play
+
+
+def test_options_apply_to_objects(t):
+    start(t)
+    t.option("Flipper Style", 3)
+    assert t.var("lflip.image") == "flippers03"
+    t.option("Plunger Lane Style", 1)
+    assert t.var("pPlungerlaneMetal1.visible") and not t.var("pPlungerlaneMetal2.visible")
+    red = t.var("FlexDMD.Color")
+    t.option("DMD Color", 1)
+    assert t.var("FlexDMD.Color") != red
+    t.option("Music Volume", .5)
+    assert t.var("oPlayer1.settings.volume") == 50
+
+
+def test_startup_tune_option():
+    for on in (0, 1):
+        with bm.Table(options={"Startup Tune": on}, strict=False) as t:
+            t.advance(1000)
+            assert (t.var("CurrentSong") == 5) == bool(on)

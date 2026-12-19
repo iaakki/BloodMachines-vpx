@@ -89,7 +89,7 @@ def _limit_memory():
 
 
 class Table:
-    def __init__(self, seed=1, script=None, consts=None, saved=None, strict=True, pup=False,
+    def __init__(self, seed=1, script=None, consts=None, saved=None, strict=True, pup=False, options=None,
                  max_game=7200, max_wall=900):
         """max_game: simulated seconds, max_wall: real seconds. Past either, Runaway is raised."""
         self.max_game, self.max_wall = max_game * 1000, max_wall
@@ -111,6 +111,8 @@ class Table:
                 f.write(text)
         cmd = [os.path.join(BUILD, "bmsim"), "--script", os.path.join(self.tmp.name, "table.vbs"),
                "--objects", OBJECTS, "--core", self.tmp.name, "--pup", "1" if pup else "0"]
+        for k, v in (options or {}).items():
+            cmd += ["--option", "%s=%s" % (k, v)]
         for k, v in (saved or {}).items():
             cmd += ["--save", "%s=%s" % (k, v)]
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=self.tmp.name,
@@ -184,6 +186,10 @@ class Table:
 
     def do(self, stmt):
         self._cmd("exec " + stmt)
+
+    def option(self, name, value):
+        """Change an option in the in-game menu."""
+        self._cmd("option %s=%s" % (name, value))
 
     def light(self, name):
         return self.var(name + ".state")

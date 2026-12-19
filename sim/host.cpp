@@ -50,6 +50,7 @@ static string jstr(const string& s)
 }
 
 // ---- names <-> DISPIDs ---------------------------------------------------
+static std::map<string, double> g_options; // in-game menu values by lower case name
 static std::unordered_map<string, DISPID> g_ids;
 static std::vector<string> g_names(1);
 static DISPID intern(const string& n)
@@ -282,6 +283,22 @@ struct Obj : IDispatch {
    // Returns false when `m` is not a method of this object.
    bool method(const string& m, std::vector<Var>& a, Var& r)
    {
+      if (type == "Table" && m == "option") { // name, min, max, step, default, unit [, names]; checked like VPX does
+         if (a.size() < 6) return false;
+         double lo = a[1].num(), hi = a[2].num(), step = a[3].num(), def = a[4].num();
+         bool ok = lo < hi && step > 0 && def >= lo && def <= hi;
+         if (a.size() > 6) {
+            LONG l = 0, u = -1;
+            SAFEARRAY* sa = V_VT(&a[6].v) == (VT_ARRAY | VT_VARIANT) ? V_ARRAY(&a[6].v) : nullptr;
+            if (sa) { SafeArrayGetLBound(sa, 1, &l); SafeArrayGetUBound(sa, 1, &u); }
+            ok = ok && sa && step == 1 && u - l == hi - lo;
+         }
+         if (!ok) logev("bad-option", kv("name", a[0].str()));
+         auto it = g_options.find(lower(a[0].str()));
+         double v = it == g_options.end() ? def : it->second;
+         r = Var(std::min(hi, std::max(lo, lo + step * std::round((v - lo) / step))));
+         return true;
+      }
       if (type == "Kicker") {
          if (m == "createball") { r = makeBall(25); return true; }
          if (m == "createsizedball" || m == "createsizedballwithmass") { r = makeBall(a.empty() ? 25 : a[0].num()); return true; }
@@ -461,7 +478,7 @@ struct Global : Obj {
          "updatematerial", "updatematerialphysics", "getmaterial", "materialcolor", "activeball", "gametime", "systemtime",
          "userdirectory", "tablesdirectory", "scriptsdirectory", "musicdirectory", "nightday", "version", "versionmajor",
          "versionminor", "versionrevision", "vpbuildversion", "debug", "playmusic", "endmusic", "renderingmode",
-         "dmdwidth", "dmdheight", "dmdpixels", "dmdcoloredpixels", "beginmodal", "endmodal", "quitplayer", "sim_error" };
+         "disablestaticprerendering", "dmdwidth", "dmdheight", "dmdpixels", "dmdcoloredpixels", "beginmodal", "endmodal", "quitplayer", "sim_error" };
       return F.count(k) || CONSTS.count(k) || (k.rfind("seq", 0) == 0 && k.size() > 5 && k != "sequence") || (g_objs.count(k) && k[0] != '$');
    }
    HRESULT WINAPI Invoke(DISPID id, REFIID, LCID, WORD flags, DISPPARAMS* dp, VARIANT* res, EXCEPINFO*, UINT*) override
@@ -668,6 +685,7 @@ int main(int argc, char** argv)
       else if (k == "--core") g_coreDir = v;
       else if (k == "--version") g_version = atoi(v.c_str());
       else if (k == "--pup") g_pup = v == "1";
+      else if (k == "--option") { auto e = v.find('='); g_options[lower(v.substr(0, e))] = atof(v.substr(e + 1).c_str()); }
       else if (k == "--save") { auto e = v.find('='); g_saved[v.substr(0, e)] = v.substr(e + 1); }
    }
    signal(SIGALRM, hung);
@@ -697,6 +715,7 @@ int main(int argc, char** argv)
       for (auto& o : std::map<string, Obj*>(g_objs.begin(), g_objs.end()))
          if (o.first != "pulsetimer" && o.first != "pinmametimer" && o.first != "table1" && o.first[0] != '$') callScript(o.second->name + "_Init", {});
       callScript("Table1_Init", {});
+      callScript("Table1_OptionEvent", { Var(0) });
    }
    std::cout << "{\"ok\":" << (ok ? "true" : "false") << ",\"errors\":"; drain(g_errors, std::cout); std::cout << "}" << std::endl;
 
@@ -746,6 +765,12 @@ int main(int argc, char** argv)
          o << "\"v\":["; bool first = true;
          for (auto* t : g_timers) if (t->get(t->enabledKey()).truth()) { o << (first ? "" : ",") << "[" << jstr(t->name) << "," << t->interval() << "]"; first = false; }
          o << "]";
+      }
+      else if (c == "option") { // option <name>=<value>: changed in the menu
+         auto e = rest.find('=');
+         g_options[lower(rest.substr(0, e))] = atof(rest.substr(e + 1).c_str());
+         callScript("Table1_OptionEvent", { Var(1) }); callScript("Table1_OptionEvent", { Var(3) });
+         o << "\"v\":null";
       }
       else if (c == "lock") { o << "\"v\":[" << g_lockDepth << "," << g_lockMax << "]"; }
       else if (c == "saved") { o << "\"v\":{"; bool first = true; for (auto& s : g_saved) { o << (first ? "" : ",") << jstr(s.first) << ":" << jstr(s.second); first = false; } o << "}"; }
