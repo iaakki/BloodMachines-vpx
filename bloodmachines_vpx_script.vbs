@@ -14469,8 +14469,8 @@ RubbersD.Print = False	'debug, reports in debugger (in vel, out cor)
 'cor bounce curve (linear)
 'for best results, try to match in-game velocity as closely as possible to the desired curve
 'RubbersD.addpoint 0, 0, 0.935	'point# (keep sequential), ballspeed, CoR (elasticity)
-RubbersD.addpoint 0, 0, 0.96	'point# (keep sequential), ballspeed, CoR (elasticity)
-RubbersD.addpoint 1, 3.77, 0.96
+RubbersD.addpoint 0, 0, 1.1		'point# (keep sequential), ballspeed, CoR (elasticity)
+RubbersD.addpoint 1, 3.77, 0.97
 RubbersD.addpoint 2, 5.76, 0.967	'dont take this as gospel. if you can data mine rubber elasticitiy, please help!
 RubbersD.addpoint 3, 15.84, 0.874
 RubbersD.addpoint 4, 56, 0.64	'there's clamping so interpolate up to 56 at least
@@ -14499,55 +14499,69 @@ FlippersD.addpoint 1, 3.77, 0.99
 FlippersD.addpoint 2, 6, 0.99
 
 Class Dampener
-	Public Print, debugOn 'tbpOut.text
-	public name, Threshold 	'Minimum threshold. Useful for Flippers, which don't have a hit threshold.
+	Public Print, debugOn   'tbpOut.text
+	Public name, Threshold  'Minimum threshold. Useful for Flippers, which don't have a hit threshold.
 	Public ModIn, ModOut
-	Private Sub Class_Initialize : redim ModIn(0) : redim Modout(0): End Sub 
-
-	Public Sub AddPoint(aIdx, aX, aY) 
-		ShuffleArrays ModIn, ModOut, 1 : ModIn(aIDX) = aX : ModOut(aIDX) = aY : ShuffleArrays ModIn, ModOut, 0
-		if gametime > 100 then Report
+	Private Sub Class_Initialize
+		ReDim ModIn(0)
+		ReDim Modout(0)
 	End Sub
-
-	public sub Dampen(aBall)
-		if threshold then if BallSpeed(aBall) < threshold then exit sub end if end if
-		dim RealCOR, DesiredCOR, str, coef
+	
+	Public Sub AddPoint(aIdx, aX, aY)
+		ShuffleArrays ModIn, ModOut, 1
+		ModIn(aIDX) = aX
+		ModOut(aIDX) = aY
+		ShuffleArrays ModIn, ModOut, 0
+		If GameTime > 100 Then Report
+	End Sub
+	
+	Public Sub Dampen(aBall)
+		If threshold Then
+			If BallSpeed(aBall) < threshold Then Exit Sub
+		End If
+		Dim RealCOR, DesiredCOR, str, coef
 		DesiredCor = LinearEnvelope(cor.ballvel(aBall.id), ModIn, ModOut )
-		RealCOR = BallSpeed(aBall) / cor.ballvel(aBall.id)
-		coef = desiredcor / realcor 
-		if debugOn then str = name & " in vel:" & round(cor.ballvel(aBall.id),2 ) & vbnewline & "desired cor: " & round(desiredcor,4) & vbnewline & _
-		"actual cor: " & round(realCOR,4) & vbnewline & "ballspeed coef: " & round(coef, 3) & vbnewline 
-		if Print then debug.print Round(cor.ballvel(aBall.id),2) & ", " & round(desiredcor,3)
+		RealCOR = BallSpeed(aBall) / (cor.ballvel(aBall.id) + 0.0001)
+		coef = desiredcor / realcor
+		If debugOn Then str = name & " In vel:" & Round(cor.ballvel(aBall.id),2 ) & vbNewLine & "desired cor: " & Round(desiredcor,4) & vbNewLine & _
+		"actual cor: " & Round(realCOR,4) & vbNewLine & "ballspeed coef: " & Round(coef, 3) & vbNewLine
+		If Print Then Debug.print Round(cor.ballvel(aBall.id),2) & ", " & Round(desiredcor,3)
 		
-		aBall.velx = aBall.velx * coef : aBall.vely = aBall.vely * coef
-		if debugOn then TBPout.text = str
+		aBall.velx = aBall.velx * coef
+		aBall.vely = aBall.vely * coef
+		aBall.velz = aBall.velz * coef
+		If debugOn Then TBPout.text = str
 	End Sub
-
-	public sub Dampenf(aBall, parm) 'Rubberizer is handle here
-		dim RealCOR, DesiredCOR, str, coef
+	
+	Public Sub Dampenf(aBall, parm) 'Rubberizer is handle here
+		Dim RealCOR, DesiredCOR, str, coef
 		DesiredCor = LinearEnvelope(cor.ballvel(aBall.id), ModIn, ModOut )
-		RealCOR = BallSpeed(aBall) / (cor.ballvel(aBall.id)+0.0001)
-		coef = desiredcor / realcor 
-		If abs(aball.velx) < 2 and aball.vely < 0 and aball.vely > -3.75 then 
-			aBall.velx = aBall.velx * coef : aBall.vely = aBall.vely * coef
-'			debug.print "dampen f"
+		RealCOR = BallSpeed(aBall) / (cor.ballvel(aBall.id) + 0.0001)
+		coef = desiredcor / realcor
+		If Abs(aball.velx) < 2 And aball.vely < 0 And aball.vely >  - 3.75 Then
+			aBall.velx = aBall.velx * coef
+			aBall.vely = aBall.vely * coef
 		End If
 	End Sub
-
+	
 	Public Sub CopyCoef(aObj, aCoef) 'alternative addpoints, copy with coef
-		dim x : for x = 0 to uBound(aObj.ModIn)
-			addpoint x, aObj.ModIn(x), aObj.ModOut(x)*aCoef
+		Dim x
+		For x = 0 To UBound(aObj.ModIn)
+			addpoint x, aObj.ModIn(x), aObj.ModOut(x) * aCoef
 		Next
 	End Sub
-
-
-	Public Sub Report() 	'debug, reports all coords in tbPL.text
-		if not debugOn then exit sub
-		dim a1, a2 : a1 = ModIn : a2 = ModOut
-		dim str, x : for x = 0 to uBound(a1) : str = str & x & ": " & round(a1(x),4) & ", " & round(a2(x),4) & vbnewline : next
+	
+	Public Sub Report() 'debug, reports all coords in tbPL.text
+		If Not debugOn Then Exit Sub
+		Dim a1, a2
+		a1 = ModIn
+		a2 = ModOut
+		Dim str, x
+		For x = 0 To UBound(a1)
+			str = str & x & ": " & Round(a1(x),4) & ", " & Round(a2(x),4) & vbNewLine
+		Next
 		TBPout.text = str
 	End Sub
-
 End Class
 
 
