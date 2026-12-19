@@ -9472,8 +9472,8 @@ Sub CheckHeartOfSteelShot
 		WriteToLog "Mission 6", "Total Hits = " & TotalHeartOfSteelHits
 		If TotalHeartOfSteelHits = 7 Then Mission6BumperTimer.Interval = 150
 		If TotalHeartOfSteelHits = 14 Then Mission6BumperTimer.Interval = 100
-		If TotalHeartOfSteelHits = 21 Then Mission6BumperTimer.Interval = 50
-		If TotalHeartOfSteelHits = 20 Then Mission6BumperTimer.Interval = 30
+		If TotalHeartOfSteelHits = 20 Then Mission6BumperTimer.Interval = 50
+		If TotalHeartOfSteelHits = 21 Then Mission6BumperTimer.Interval = 30
 		If TotalHeartOfSteelHits = 25 Then
 			MissionCompleted = True
 			PupHeartFinish
