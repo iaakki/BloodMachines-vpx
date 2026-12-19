@@ -1,0 +1,244 @@
+"""Build: cmake -S . -B build && cmake --build build     Run: python3 -m pytest -q
+Other script version: BM_SCRIPT=... BM_OBJECTS=... (make the list with tools/vpx_objects.py)"""
+import pytest
+
+import bm
+
+
+@pytest.fixture
+def t():
+    with bm.Table(strict=False) as table:
+        table.known = len(table.errors)
+        yield table
+        assert table.errors[table.known:] == []
+
+
+def start(t, players=1):
+    t.new_game(players)
+    t.plunge()
+
+
+@pytest.mark.parametrize("nr", range(1, 8))
+def test_mission(t, nr):
+    start(t)
+    t.start_mission(nr)
+    t.play_mission(nr)
+    t.advance(500)
+    assert t.light("cLightMission%d" % nr) == 1
+    assert t.var("CurrentMission") == 0
+
+
+@pytest.mark.parametrize("name", ["Mima", "Corey", "Tracy"])
+def test_multiball(t, name):
+    start(t)
+    getattr(t, name.lower() + "_multiball")()
+    t.end_multiball()
+    assert t.light("cLight%sMB" % name) == 1
+
+
+def test_wizard(t):
+    start(t)
+    t.play_to_wizard()
+    t.play_wizard()
+    t.until("WizardPhase = 0", 120000)
+    assert t.var("bGameInPlay") and not t.var("Tilted")
+
+
+@pytest.mark.parametrize("players", [1, 2, 3, 4])
+def test_full_game(t, players):
+    t.new_game(players)
+    turns = []
+    t.finish_game(lambda t, p, b: turns.append(p))
+    assert turns == list(range(1, players + 1)) * 3
+
+
+@pytest.mark.parametrize("held", [1, 0])  # GaldorLock keeps the winning ball, or misses it
+def test_balls_drained_during_credits(t, held):
+    start(t)
+    t.do("cLightMissionWizard.state = 2 : StartWizard")
+    t.play_wizard()
+    while len(t.in_play) > held:
+        t.drain()
+        t.advance(100)
+    t.until("WizardPhase = 0", 120000)
+    t.until(lambda: t.in_play, 15000)
+    t.advance(3000)
+    assert len(t.in_play) == 1 == t.var("BallsOnPlayfield")
+    t.drain_ball()
+    t.until(lambda: t.where("lane"), 20000)
+    assert t.var("BallsRemaining(1)") == 2
+
+
+def scores(t, players):
+    return ["{:,}".format(t.var("Score(%d)" % p)) for p in range(1, players + 1)]
+
+
+def overlay(t, ms):
+    """Texts shown on the attract overlay. The in-game score labels under it do not count."""
+    seen = []
+    for _ in range(int(ms / 100)):
+        seen += [v for k, v in t.dmd().items() if k.startswith("overlaytext") and v not in seen]
+        t.advance(100)
+    return seen
+
+
+def play_different_scores(t, players):
+    t.new_game(players)
+    t.finish_game(lambda t, p, b: (t.bumper, t.ramp, t.sky, t.vuk2)[p - 1]())
+    assert len(set(scores(t, players))) == players
+
+
+@pytest.mark.parametrize("players", [1, 2, 4])
+def test_attract_shows_every_score(t, players):
+    play_different_scores(t, players)
+    assert set(scores(t, players)) <= set(overlay(t, 40000))
+
+
+@pytest.mark.parametrize("wait", [0, 9000, 33000])  # at once, among high scores, during a video
+def test_both_flippers_recall_scores(t, wait):
+    play_different_scores(t, 3)
+    t.advance(wait)
+    t.down(bm.LEFT)
+    t.down(bm.RIGHT)
+    assert set(scores(t, 3)) <= set(overlay(t, 7000))
+    t.up(bm.LEFT)
+    t.up(bm.RIGHT)
+    t.new_game()  # and a game still starts from there
+    assert t.var("bGameInPlay")
+
+
+def test_loads_without_pinup_player(t):
+    assert t.load_errors == []
+
+
+def test_no_magna_cheat(t):
+    start(t)
+    t.key(bm.RIGHT_MAGNA, 8000)
+    assert not t.var("bWizardMode")
+
+
+def test_staged_flipper():
+    with bm.Table(strict=False, consts={"StagedFlipperMod": 1}) as t:
+        start(t)
+        n = len(t.errors)
+        t.key(t.var("KeyUpperLeft"))
+        assert t.errors[n:] == []
+
+
+def finish_phase2(t):
+    start(t)
+    t.do("cLightMissionWizard.state = 2 : StartWizard")
+    t.wizard_phase1()
+    t.expire_ballsaver()
+    while t.var("WizardOrbShotCount") > 0:
+        t.left_orbit()
+
+
+def test_drain_before_phase3_ends_wizard(t):
+    finish_phase2(t)
+    t.drain()
+    for _ in range(100):
+        t.advance(200)
+        assert t.var("WizardPhase") != 3
+    assert not t.var("bWizardMode")
+
+
+def test_extra_ball_before_phase3_continues_wizard(t):
+    finish_phase2(t)
+    t.do("AwardExtraBall")
+    t.drain()
+    while not t.var("BallsOnPlayfield"):
+        assert t.var("WizardPhase") == 2
+        t.advance(50)
+    t.until("WizardPhase = 3", 5000)
+    t.plunge()
+    t.wizard_phase3()
+
+
+def test_phase2_is_scored_once(t):
+    finish_phase2(t)
+    t.advance(100)
+    n = t.var("Score(1)")
+    t.right_orbit()
+    assert t.var("Score(1)") - n < t.var("score_WizardPhase2Passed")
+
+
+def test_mission1_awards_what_it_shows(t):
+    start(t)
+    t.start_mission(1)
+    t.play_mission(1)
+    want = 2 * t.var("score_Mission1_ShotHit") + t.var("score_Mission1_AllShots")
+    assert t.var("Mission1Points(1)") == want
+
+
+def test_extra_ball_keeps_player_and_ball(t):
+    start(t, 2)
+    t.do("AwardExtraBall")
+    t.drain_ball()
+    t.until(lambda: t.where("lane"), 20000)
+    assert (t.var("CurrentPlayer"), t.var("BallsRemaining(1)")) == (1, 3)
+    t.plunge()
+    t.drain_ball()
+    t.until(lambda: t.where("lane"), 20000)
+    assert (t.var("CurrentPlayer"), t.var("BallsRemaining(1)")) == (2, 2)
+
+
+def test_ball_saver_returns_ball(t):
+    start(t)
+    t.drain()
+    t.until(lambda: t.in_play, 15000)
+    assert t.var("BallsRemaining(1)") == 3 and not t.var("EOB_Bonus")
+
+
+def test_tilt_loses_ball_and_bonus(t):
+    start(t, 2)
+    t.ramp()
+    for _ in range(6):
+        t.key(bm.TILT)
+    assert t.var("Tilted")
+    score = t.var("Score(1)")
+    t.bumper()
+    t.drain()
+    t.until(lambda: t.where("lane"), 30000)
+    assert t.var("Score(1)") == score
+    assert t.var("CurrentPlayer") == 2 and not t.var("Tilted")
+
+
+def test_high_score_entry(t):
+    t.new_game(2)
+
+    def ball(t, player, nr):
+        t.do("Score(%d) = %d" % (player, 60000000 * player))
+    t.finish_game(ball)
+    assert t.var("HighScore(0)") >= 120000000 and t.var("HighScore(1)") >= 60000000
+    assert t.var("HighScoreName(0)") == "ABC" == t.var("HighScoreName(1)")
+
+
+def test_scorbit_claim_without_pup(t):
+    start(t)
+    t.do('Scorbit_PlayerClaimed 1, "ABC"')
+    t.advance(5000)
+
+
+def test_lights_kept_per_player(t):
+    start(t, 2)
+    t.start_mission(3)
+    t.play_mission(3)
+    t.drain_ball()
+    t.plunge()
+    assert t.var("CurrentPlayer") == 2 and t.light("cLightMission3") != 1
+    t.drain_ball()
+    t.plunge()
+    assert t.var("CurrentPlayer") == 1 and t.light("cLightMission3") == 1
+
+
+def test_endless_game_is_stopped():
+    with bm.Table(strict=False, max_game=30) as t:
+        with pytest.raises(bm.Runaway):
+            while True:
+                t.advance(1000)
+    with bm.Table(strict=False, max_wall=3) as t:
+        with pytest.raises(bm.Runaway):
+            while True:
+                t.var("Score(1)")
+    assert t.log.maxlen
