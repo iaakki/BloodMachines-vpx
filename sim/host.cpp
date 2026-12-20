@@ -160,6 +160,8 @@ static std::set<string> g_unknownProps;
 static bool callScript(const string& name, const std::vector<Var>& args, bool* found = nullptr);
 static int g_version = 1073;
 static bool g_pup = false; // PinUP Player installed?
+static string g_pupPacks;   // folder with the PuP packs, ends with /
+static bool g_pupLate = false; // like VPX: GetRoot is empty until a pack is loaded
 static string g_coreDir;
 
 static const std::set<string> BOOLS = { "enabled", "visible", "timerenabled", "isdropped", "collidable", "sidevisible",
@@ -332,7 +334,11 @@ struct Obj : IDispatch {
          set("playstate", Var(m == "play" ? 3 : m == "pause" ? 2 : 1));
          return true;
       }
-      if (type == "PuP" && m == "b2sinit") { logev("pup", kv("pack", a[1].str())); return true; }
+      if (type == "PuP" && m == "b2sinit") {
+         logev("pup", kv("pack", a[1].str()));
+         if (g_pupLate) set("getroot", Var(std::ifstream(g_pupPacks + a[1].str() + "/screens.pup") ? g_pupPacks : string()));
+         return true;
+      }
       if (type == "B2S" && m == "b2ssetdata") { logev("dof", kv("id", a[0].num()) + kv("state", a[1].num())); return true; }
       if (type == "FlexDMD" || type == "Group") {
          if (m == "lockrenderthread") { g_lockDepth++; g_lockMax = std::max(g_lockMax, g_lockDepth); return true; }
@@ -611,7 +617,9 @@ static HRESULT createObject(const WCHAR* progid, IClassFactory*, IUnknown** obj)
    string p = lower(narrow(progid));
    string t = p == "flexdmd.flexdmd" ? "FlexDMD" : p == "b2s.server" ? "B2S" : p == "wmplayer.ocx" ? "Media" : g_pup && p.rfind("pinupplayer.", 0) == 0 ? "PuP" : "";
    if (t.empty()) { logev("createobject-failed", kv("progid", p)); return CLASS_E_CLASSNOTAVAILABLE; }
-   *obj = new Obj(p, t);
+   Obj* o = new Obj(p, t);
+   if (t == "PuP") o->set("getroot", Var(g_pupLate ? string() : g_pupPacks));
+   *obj = o;
    return S_OK;
 }
 
@@ -697,6 +705,8 @@ int main(int argc, char** argv)
       else if (k == "--core") g_coreDir = v;
       else if (k == "--version") g_version = atoi(v.c_str());
       else if (k == "--pup") g_pup = v == "1";
+      else if (k == "--puppacks") g_pupPacks = v;
+      else if (k == "--puplate") g_pupLate = v == "1";
       else if (k == "--option") { auto e = v.find('='); g_options[lower(v.substr(0, e))] = atof(v.substr(e + 1).c_str()); }
       else if (k == "--save") { auto e = v.find('='); g_saved[v.substr(0, e)] = v.substr(e + 1); }
    }

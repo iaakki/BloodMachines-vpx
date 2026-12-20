@@ -398,9 +398,28 @@ def test_rubber_dampener(phys, speed, cor):
         assert abs(ball_var(t, t.b, "velx")) == pytest.approx(speed * cor, rel=.002)
 
 
-def test_flex_mode_stops_pup_pack():
-    """VPX starts the pack "bloodmach" by itself; in Flex mode the script has to ask for another one to stop it."""
-    with bm.Table(pup=True) as t:
-        assert not t.var("HasPuP")
-        packs = [e["pack"] for e in t.log if e["k"] == "pup"]
-        assert packs and packs[-1].lower() != t.var("cGameName").lower()
+PACK = """ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos
+12,"fullscreenpop","","",,%s,,"5,0,0,100,100"
+1,"DMD","","",,%s,,"5,0,0,100,100"
+5,overlay,PuPOverlays,"Reset PupAlpha.png",,off,,
+"""
+PACK_ON, PACK_OFF = PACK % ("ForcePop", "ForceOn"), PACK % ("off", "off")  # off: the pack's "Option 3 - flexdmd_noPuP"
+AUTO, OFF, ON = 0, 1, 2
+
+
+@pytest.mark.parametrize("mode,pup,pack,uses_pup", [
+    (AUTO, False, None, False), (AUTO, "windows", None, False), (AUTO, "vpx", None, False),
+    (AUTO, "windows", PACK_ON, True), (AUTO, "vpx", PACK_ON, True),
+    (AUTO, "windows", PACK_OFF, False), (AUTO, "vpx", PACK_OFF, False), (AUTO, False, PACK_ON, False),
+    (OFF, "vpx", PACK_ON, False), (OFF, "windows", PACK_ON, False), (OFF, False, None, False),
+    (ON, "vpx", PACK_ON, True), (ON, "windows", None, True), (ON, False, None, False)])
+def test_pup_mode(mode, pup, pack, uses_pup):
+    with bm.Table(pup=pup, pack=pack, options={"PuP Pack": mode}) as t:
+        assert t.var("HasPuP") == uses_pup
+        assert t.var("FlexDMD.Run") != uses_pup
+        if pup:  # VPX starts the pack "bloodmach" by itself; in Flex mode the script has to ask for another one to stop it
+            packs = [e["pack"] for e in t.log if e["k"] == "pup"]
+            assert (packs[-1] == "bloodmach") == uses_pup
+        start(t)
+        t.ramp()
+        assert t.var("Score(1)") > 0

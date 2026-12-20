@@ -80,6 +80,9 @@ MAX_ERRORS = 1000
 MAX_SIM_MEMORY = 2 << 30         # bytes, a game takes about 250 MB
 
 
+PUP_PACK = '1,"DMD","","",,ForceOn,,"5,0,0,100,100"\n'
+
+
 class Runaway(AssertionError):
     """The game or the test driving it never ends."""
 
@@ -89,9 +92,13 @@ def _limit_memory():
 
 
 class Table:
-    def __init__(self, seed=1, script=None, consts=None, saved=None, strict=True, pup=False, options=None,
-                 max_game=7200, max_wall=900):
-        """max_game: simulated seconds, max_wall: real seconds. Past either, Runaway is raised."""
+    def __init__(self, seed=1, script=None, consts=None, saved=None, strict=True, pup=None, options=None,
+                 pack=None, max_game=7200, max_wall=900):
+        """pup: PinUP Player installed? False, "windows" (or True) or "vpx" (the plugin in VPX 10.8+).
+        pack: text of the pack's screens.pup, None = pack not installed.
+        max_game: simulated seconds, max_wall: real seconds. Past either, Runaway is raised."""
+        if pup is None:               # BM_PUP=1: run everything with the PuP pack
+            pup, pack = ("vpx", PUP_PACK) if os.environ.get("BM_PUP") else (False, pack)
         self.max_game, self.max_wall = max_game * 1000, max_wall
         self._deadline = time.monotonic() + max_wall
         self.strict = strict          # raise on any script runtime error
@@ -111,6 +118,11 @@ class Table:
                 f.write(text)
         cmd = [os.path.join(BUILD, "bmsim"), "--script", os.path.join(self.tmp.name, "table.vbs"),
                "--objects", OBJECTS, "--core", self.tmp.name, "--pup", "1" if pup else "0"]
+        if pack is not None:
+            os.makedirs(os.path.join(self.tmp.name, "pupvideos", "bloodmach"))
+            with open(os.path.join(self.tmp.name, "pupvideos", "bloodmach", "screens.pup"), "w") as f:
+                f.write(pack)
+        cmd += ["--puppacks", os.path.join(self.tmp.name, "pupvideos", ""), "--puplate", "1" if pup == "vpx" else "0"]
         for k, v in (options or {}).items():
             cmd += ["--option", "%s=%s" % (k, v)]
         for k, v in (saved or {}).items():
