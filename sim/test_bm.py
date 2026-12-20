@@ -423,3 +423,187 @@ def test_pup_mode(mode, pup, pack, uses_pup):
         start(t)
         t.ramp()
         assert t.var("Score(1)") > 0
+
+
+def slam(t, hold=3100):
+    """Left flipper button + Start. Past 3 s the table resets."""
+    t.down(bm.LEFT)
+    t.down(bm.START)
+    t.advance(hold)
+    t.up(bm.START)
+    t.up(bm.LEFT)
+
+
+def wizard_at(phase):
+    def go(t):
+        t.play_to_wizard()
+        for i in range(1, phase):
+            getattr(t, "wizard_phase%d" % i)()
+        t.advance(3000)
+    return go
+
+
+def multiball(name):
+    def go(t):
+        getattr(t, name + "_multiball")()
+        t.start_multiball()
+        t.advance(5000)
+    return go
+
+
+def mission(nr):
+    def go(t):
+        t.start_mission(nr)
+        t.advance(4000)
+    return go
+
+
+def tilt(t):
+    for _ in range(5):
+        t.key(bm.TILT)
+    assert t.var("Tilted")
+
+
+def ball_in_gun(t):
+    b = t.ball()
+    t.switch("swOpenGunTrigger", b)
+    t.advance(300)
+    t._place(b, "Sw45")
+    t.event("swCloseGunTrigger_hit", b)
+    t.event("Sw45_hit", b)
+    t.advance(1500)
+
+
+def ball_at_flipper(t):
+    for side in ("LF", "RF"):
+        t.event("Trigger%s_Hit" % side, t.ball())
+
+
+def end_of_ball(t):
+    t.ramp()
+    t.expire_ballsaver()
+    t.drain()
+    t.advance(4000)
+
+
+SLAM_FROM = {"plunged": lambda t: None, "tilt": tilt, "gun": ball_in_gun, "flipper": ball_at_flipper, "end of ball": end_of_ball,
+             **{"mission %d" % n: mission(n) for n in range(1, 8)}, **{n: multiball(n) for n in ("mima", "corey", "tracy")},
+             **{"wizard %d" % n: wizard_at(n) for n in range(1, 6)}}
+
+
+def table_state(t):
+    """What must be like after loading: lights, timers, what is dropped, balls, and the variables that rule the game."""
+    with open(bm.OBJECTS, encoding="latin-1") as f:
+        types = {c[0].lower(): c[1] for c in (line.rstrip("\n").split("\t") for line in f) if len(c) > 1}
+    objects = t._cmd("objects")
+    s = {k: v for k, v in objects.items() if types.get(k.split(".")[0]) == "Light" and k.endswith(".state")}
+    s.update({k: bool(v) for k, v in objects.items() if types.get(k.split(".")[0]) == "Wall" and k.endswith(".isdropped")})
+    s["timers"] = sorted(n for n, _ in t._cmd("timers"))
+    s["balls"] = sorted(t.balls.values())
+    for v in ("bGameInPlay", "bAttractMode", "bMultiBallMode", "bMultiballReady", "bMissionMode", "bWizardMode", "WizardPhase", "Tilted",
+              "BallsOnPlayfield", "bBallInPlungerLane", "PointMultiplier", "SpinnerMultiplier", "bFlippersEnabled", "bPortalFlippersEnabled",
+              "PlayersPlayingGame + 0", "CurrentMission + 0", "MissionTimeCurrent > 999", "hsbModeActive", "VorMag.MagnetOn + 0",
+              "MiMag.MagnetOn + 0", "GrabMag.MagnetOn + 0", "bumper1.threshold = 666", "NumLocksMima", "MimaCount"):
+        s[v] = t.var(v)
+    return s
+
+
+def settled(t):
+    """State in attract; lights and timers that come and go there are left out."""
+    a = []
+    for _ in range(6):
+        t.advance(1700)
+        a.append(table_state(t))
+    moving = set(a[0]["timers"]).union(*[x["timers"] for x in a]) - set(a[0]["timers"]).intersection(*[x["timers"] for x in a])
+    for x in a:
+        x["timers"] = [n for n in x["timers"] if n not in moving]
+    return {k: v for k, v in a[-1].items() if all(x.get(k) == v for x in a)}
+
+
+@pytest.fixture(scope="module")
+def fresh():
+    with bm.Table() as t:
+        t.until("IntroOver", 30000)
+        t.advance(10000)
+        return settled(t)
+
+
+@pytest.mark.parametrize("where", SLAM_FROM)
+def test_slam_tilt_is_like_a_new_start(t, fresh, where):
+    start(t, 2)
+    SLAM_FROM[where](t)
+    slam(t)
+    assert t.var("Slammed")
+    t.until("not Slammed", 5000)
+    t.advance(10000)
+    now = settled(t)
+    assert {k: (v, now[k]) for k, v in fresh.items() if k in now and now[k] != v} == {}
+    start(t)                                   # and the next game is a normal one
+    assert t.var("PlayersPlayingGame") == 1 and t.var("CurrentPlayer") == 1 and t.var("Balls") == 1
+    t.start_mission(2)
+    t.play_mission(2)
+    t.advance(500)
+    assert t.light("cLightMission2") == 1
+    t.drain_ball()
+    t.finish_game()
+
+
+def test_slam_tilt_saves_no_score(t):
+    start(t)
+    best = t.var("HighScore(0)")
+    t.do("Score(1) = 999999999")
+    slam(t)
+    t.advance(5000)
+    assert not t.var("hsbModeActive") and t.var("HighScore(0)") == best
+
+
+def test_slam_tilt_during_high_score_entry(t):
+    t.new_game()
+    t.do("Score(1) = 999999999")
+    for _ in range(3):
+        t.plunge()
+        t.drain_ball()
+        if t.var("BallsRemaining(1)") <= 0:
+            break
+    t.until("hsbModeActive", 60000)
+    slam(t)
+    t.advance(5000)
+    assert t.var("bAttractMode") and not t.var("hsbModeActive")
+    start(t)
+
+
+def test_slam_tilt_in_attract(t):
+    t.until("IntroOver", 30000)
+    t.advance(3000)
+    slam(t)
+    t.advance(5000)
+    assert t.var("bAttractMode") and not t.var("bGameInPlay")
+    start(t)
+
+
+def test_slam_tilt_key(t):
+    start(t)
+    t.key(199)
+    t.advance(5000)
+    assert t.var("bAttractMode") and not t.var("bGameInPlay")
+
+
+@pytest.mark.parametrize("first,second", [(bm.START, bm.LEFT), (bm.LEFT, bm.START)])
+def test_slam_tilt_either_button_first(t, first, second):
+    start(t)
+    t.down(first)
+    t.advance(500)
+    t.down(second)
+    t.advance(2900)
+    assert not t.var("Slammed")
+    t.advance(200)
+    assert t.var("Slammed")
+
+
+def test_start_works_with_left_flipper_held(t):
+    t.new_game()
+    t.key(bm.COIN)
+    slam(t, 1000)                              # too short for a slam tilt: Start counts when released
+    assert t.var("PlayersPlayingGame") == 2 and not t.var("Slammed")
+    t.advance(5000)
+    assert t.var("bGameInPlay") and not t.var("Slammed")

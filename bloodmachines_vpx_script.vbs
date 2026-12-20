@@ -94,6 +94,7 @@
 '			   staged flippers fixed, mission 1 award, mission 2 and 4 texts and mission 6 heartbeat corrected,
 '			   script options added to the in-game menu (VPX 10.8)
 '			   PuP pack is used automatically when it is installed (PuPMode: Auto, Off, On), flipper and rubber physics updated
+'			   slam tilt: hold left flipper button and Start for 3 seconds, or press Home: back to the state after loading
 
 'SW versions to use:
 ' Desktop and cabinet: 	64bit 10.7.3
@@ -4051,6 +4052,19 @@ end sub
 
 Sub Table1_KeyDown(ByVal Keycode)
 
+	If keycode = LeftFlipperKey Then bSlamLeft = True
+	If keycode = StartGameKey Then bSlamStart = True
+	If keycode = LeftFlipperKey Or keycode = StartGameKey Then
+		If bSlamLeft And bSlamStart And SlamHoldTime = 0 Then SlamHoldTime = GameTime
+		If keycode = StartGameKey And bSlamLeft Then bSlamStartWaits = True : Exit Sub	'may be a slam tilt: Start is handled when released
+	End If
+	If keycode = SlamTiltKey Then SlamTilt
+	TableKeyDown keycode
+End Sub
+
+Sub TableKeyDown(ByVal Keycode)
+	If Slammed Then Exit Sub
+
 	If keycode = AddCreditKey or keycode = AddCreditKey2 Then
 		Credits=Credits+1 : If Credits>30 Then Credits=30 Else Creditblink=20
 		DOF 133,2 'add credits
@@ -4266,27 +4280,6 @@ Sub Table1_KeyDown(ByVal Keycode)
 				end if
 			end if
 
-'			'disabled as this has issues with dmd
-'			If keycode = StartGameKey And LFPress And Not Slammed Then
-'				'msgbox "SLAM!!"
-'				Tilted = True
-'				Slammed = True
-'				DisableTable True
-'				tilttableclear.enabled = true
-'				TiltRecoveryTimer.Enabled = True 'start the Tilt delay to check for all the balls to be drained
-'				gioff
-'				'ResetForNewGame
-'				FlexDMD.stage.GetLabel("Score_1").visible = False
-'				MPCornerLabelsVisible false
-'				playsound "Knocker_1"
-'				bBallSaverActive = False
-'
-'				vpmtimer.addtimer 3000, "Table1_Init '"
-'				vpmtimer.addtimer 7000, "Slammed = False:StartAttractMode:FlexDMD.Stage.GetLabel(""Splash"").Text = """" '"
-'
-'			end if
-
-
 			If keycode = StartGameKey  And Credits>0 Then		
 				If((PlayersPlayingGame <MaxPlayers) AND(bOnTheFirstBall = True) ) Then
 					PlayersPlayingGame = PlayersPlayingGame + 1
@@ -4353,6 +4346,12 @@ End Sub
 Dim InsertCoins : InsertCoins=0
 
 Sub Table1_KeyUp(ByVal keycode)
+
+	If keycode = LeftFlipperKey Then bSlamLeft = False : SlamHoldTime = 0
+	If keycode = StartGameKey Then
+		bSlamStart = False : SlamHoldTime = 0
+		If bSlamStartWaits Then bSlamStartWaits = False : TableKeyDown StartGameKey
+	End If
 
 	if keycode = 19 then ScoreCard=0
 	If keycode = LeftFlipperKey Then AttractLeftFlip = False
@@ -10364,6 +10363,9 @@ end sub
 'dim vrtunnellightdir : vrtunnellightdir = 1
 
 Sub GameTimer_Timer()
+	If SlamHoldTime > 0 Then
+		If GameTime - SlamHoldTime >= SlamTiltHold * 1000 Then SlamTilt
+	End If
 	Cor.Update
 	RollingUpdate
 	DoDTAnim
@@ -10799,6 +10801,217 @@ End Sub
 
 
 'NOTE: The TiltDecreaseTimer Subtracts .01 from the "Tilt" variable every round
+
+'**********************************************************************************************************
+'  Slam tilt: puts the table back to the state it has after loading, without saving a score.
+'  Hold the left flipper button and Start for SlamTiltHold seconds, or press SlamTiltKey.
+'**********************************************************************************************************
+
+Const SlamTiltHold = 3				'seconds
+Const SlamTiltKey = 199				'Home, the slam tilt key of VPX
+
+Dim bSlamLeft, bSlamStart, bSlamStartWaits, SlamHoldTime
+bSlamLeft = False : bSlamStart = False : bSlamStartWaits = False : SlamHoldTime = 0
+Dim SlamObjects : SlamObjects = Empty
+
+'Timers, lights and walls as they are before the first game
+Sub SlamSnapshot
+	If Not IsEmpty(SlamObjects) Then Exit Sub
+	Dim obj, n, list()
+	ReDim list(2000)
+	n = 0
+	For Each obj In GetElements
+		If n <= UBound(list) Then
+			Select Case TypeName(obj)
+				Case "Timer" : list(n) = Array(obj, obj.Enabled, obj.Interval) : n = n + 1
+				Case "Light" : list(n) = Array(obj, obj.TimerEnabled, obj.TimerInterval, obj.State, obj.BlinkInterval) : n = n + 1
+				Case "Wall" : list(n) = Array(obj, obj.TimerEnabled, obj.TimerInterval, obj.IsDropped, obj.Collidable) : n = n + 1
+				Case "Gate", "Ramp" : list(n) = Array(obj, obj.TimerEnabled, obj.TimerInterval, obj.Collidable) : n = n + 1
+				Case "Trigger", "Kicker" : list(n) = Array(obj, obj.TimerEnabled, obj.TimerInterval, obj.Enabled) : n = n + 1
+				Case "Flasher", "Plunger", "Rubber", "Flipper", "Bumper", "Spinner"
+					list(n) = Array(obj, obj.TimerEnabled, obj.TimerInterval) : n = n + 1
+			End Select
+		End If
+	Next
+	ReDim Preserve list(n - 1)
+	SlamObjects = list
+End Sub
+
+Sub SlamRestore
+	If IsEmpty(SlamObjects) Then Exit Sub
+	Dim x
+	For Each x In SlamObjects
+		Select Case TypeName(x(0))
+			Case "Timer" : x(0).Enabled = x(1) : x(0).Interval = x(2)
+			Case "Light" : x(0).TimerEnabled = x(1) : x(0).TimerInterval = x(2) : x(0).BlinkInterval = x(4) : x(0).State = x(3)
+			Case "Wall" : x(0).TimerEnabled = x(1) : x(0).TimerInterval = x(2) : x(0).Collidable = x(4)
+				If x(0).IsDropped <> x(3) Then x(0).IsDropped = x(3)		'VPX: error on walls that can not drop
+			Case "Gate", "Ramp" : x(0).TimerEnabled = x(1) : x(0).TimerInterval = x(2) : x(0).Collidable = x(3)
+			Case "Trigger", "Kicker" : x(0).TimerEnabled = x(1) : x(0).TimerInterval = x(2) : x(0).Enabled = x(3)
+			Case Else : x(0).TimerEnabled = x(1) : x(0).TimerInterval = x(2)
+		End Select
+	Next
+End Sub
+
+Sub SlamForgetBalls							'nothing may use a ball after it is destroyed
+	Dim x, b
+	For Each x In Array(plungerIM, plungerKB, VorMag, MiMag, GrabMag)
+		For Each b In x.Balls
+			x.RemoveBall b : x.RemoveBall b
+		Next
+	Next
+	For Each b In GetBalls
+		b.VelY = 0
+		LF.PolarityCorrect b : RF.PolarityCorrect b		'VelY = 0: only forgets the ball
+		WRemoveBall b.ID
+	Next
+	MetalLaneTimer.Enabled = False : MimaMagnetDisorient.timerenabled = False
+	BallInGun = Empty
+	rightballrefl = "" : rightBallReflStatus = 0 : pRightBallRefl.visible = False
+	leftballrefl = "" : leftBallReflStatus = 0 : pLeftBallRefl.visible = False
+End Sub
+
+Sub SlamEmptyKickers
+	Dim x
+	For Each x In Array(BallRelease, Drain, Kicker003, Kicker004, Kicker005, Kicker006, KickerDrain, MimaLock, ScavengeKicker, ShipCannonKicker, _
+			Sw45, swKicker001, swKicker002, swKicker003, swKicker004, swKicker005, VUK1, VUK2)
+		x.DestroyBall
+	Next
+	If CaptKick.BallCntOver > 0 Then CaptKick.DestroyBall : CaptiveBallID = Empty		'Lower_RampMima makes a new one
+End Sub
+
+'Balls can only be destroyed in a kicker (ball.DestroyBall takes the last active ball, whichever it is called for), so they go to the drain one by one
+Dim SlamTicks
+Sub SlamDrainBalls
+	Dim b, captive, found
+	SlamTicks = SlamTicks + 1
+	captive = -1
+	If IsObject(CaptiveBallID) Then captive = CaptiveBallID.ID
+	found = False
+	SlamForgetBalls
+	SlamEmptyKickers
+	For Each b In GetBalls
+		If b.ID <> captive And Not found Then
+			found = True
+			b.X = Drain.X : b.Z = 25 : b.Y = Drain.Y - 45
+			b.VelX = 0 : b.VelZ = 0 : b.VelY = 12
+		End If
+	Next
+	If (found Or SlamTicks < 20) And SlamTicks < 60 Then
+		vpmtimer.addtimer 120, "SlamDrainBalls '"
+	Else
+		SlamTiltEnd
+	End If
+End Sub
+
+Sub SlamClearQueue								'forget everything that waits in vpmTimer
+	Set vpmTimer = New cvpmTimer
+	vpmTimer.InitTimer PulseTimer, False
+	vpmTimer.InitTimer GrabMagnet, True			'used by all magnets and autoplungers
+End Sub
+
+Sub SlamTilt
+	If Slammed Or Not IntroOver Then Exit Sub
+	WriteToLog "SlamTilt", ""
+	Dim x
+	Slammed = True : Tilted = True				'ignore the switches until the end
+	SlamHoldTime = 0 : bSlamStartWaits = False
+	Scorbit.StopSession2 Score(1), Score(2), Score(3), Score(4), PlayersPlayingGame, True
+
+	SlamClearQueue
+	DisableTable True
+	LeftFlipperMini.RotateToStart
+	RightFlipperMini.RotateToStart
+	SlamRestore
+	SlamResetVariables
+	StopSong
+	gioff
+	For Each x In Array(153, 507, 508, 509, 510, 511, 512, 513, 518, 550, 552, 554)		'mode effects
+		DOF x, DOFOff
+	Next
+	PuPEvent(409)								'game over video
+	PlaySound "EFX_sinkhole_shutdown",0,CalloutVol,0,0,1,1,1
+	SlamTicks = 0
+	SlamDrainBalls
+End Sub
+
+Sub SlamTiltEnd
+	WriteToLog "SlamTiltEnd", ""
+	SlamClearQueue
+	SlamRestore									'again, the balls may have hit something on the way
+	SlamResetVariables
+	CreateDMD1
+	DisableTable False
+	Slammed = False : Tilted = False
+	StartAttractMode
+	pDMDGameOver
+	PlayStartupTune
+End Sub
+
+Sub SlamResetVariables
+	Dim x, i
+	For Each x In Array(LS_AllFlashers, LS_AllLights, LS_AllLightsAndFlashers, LS_Attract, LS_Bonuslights, LS_Flash4, LS_Flash5, LS_FlashUnderShip, _
+			LS_Flipperlanes, LS_JP1, LS_JP1all, LS_JP2, LS_JP2all, LS_JP3, LS_JP3all, LS_JP4, LS_JP4all, LS_JP5, LS_JP5all, LS_JP6, LS_MissionLights, _
+			LS_PortalWall, LS_Scavenge, LS_ScavengeSeq, LS_ShotLights, LS_Skillshot2, LS_SuperSpinner, LS_WizardOrbShotsLeft, LS_WizardOrbShotsRight)
+		x.StopPlay
+	Next
+
+	'game
+	bGameInPlay = False : bOnTheFirstBall = False : bJustStarted = True : hsbModeActive = False
+	PlayersPlayingGame = 0 : CurrentPlayer = 0
+	For i = 1 To MaxPlayers
+		Score(i) = 0 : BallsRemaining(i) = 0 : ExtraBallsAwards(i) = 0 : TotalExtraBallsAwarded(i) = 0
+	Next
+	Tilt = 0 : bEndCredits = False : EOB_Bonus = False : bExtraBallWonThisBall = False
+	PointMultiplier = 1 : SpinnerMultiplier = 1 : bBonusHeld = False
+	Skillshot = 0 : SKBackup = 0 : ShowSkillshot = 0 : bOpenTopGate = False
+	EOBGaugeTargetAngle = 60 : SongLoopStart = 0 : SongLoopEnd = 0
+
+	'display
+	StopVideosPlaying
+	showMissionVideo = 0 : ShowMissionComplete = 0 : ShowMissionFailed = 0 : ShowBallLost = 0 : ShowBallsaver = 0 : TiltWarning = 0
+	InsertCoins = 0 : ShowAddScore = 0
+	apronnumber1.visible = False : apronnumber2.visible = False
+
+	'balls
+	BallsOnPlayfield = 0 : BallsInHole = 0 : mBalls2Eject = 0
+	bBallInPlungerLane = False : bBallSaverActive = False : bBallSaverReady = False : bAutoPlunger = False
+
+	'modes
+	CurrentMission = 0 : bMissionMode = False : MissionCompleted = False : MissionTimeCurrent = 1000
+	bWizardMode = False : WizardPhase = 0
+	bMultiBallMode = False : bMultiballReady = False
+	bCoreyMBOngoing = False : bTracyMBOngoing = False
+	bMimaJPReady = False : bMimaSuperJPReady = False : bCoreyJPReady = False : bCoreySuperJPReady = False
+	bTracyJPReady = False : bTracySuperJPReady = False
+	NumLocksMima = 0 : MimaLoopHits = 0 : TracyJPCount = 0 : Jackpot = 0 : SuperJackpot = 0
+	bMimaMBOngoing = False : MBPUP = "Default" : MissionStart1LightState = 0 : OrbUnlockShot = 0 : bStartShitTalk = False
+	bWizardModeUnderGame = False : WizardOrbShotCount = 7 : WizardPhase3DrainCount = 3 : WizardSoulLost = False
+	TracyChangeHitCount = 0 : GaldorShotCount = 5 : finalGaldorHit = False : GaldorDefeated = 0 : VascanShotCount = 0
+	For i = 0 To UBound(JPandMission, 1)
+		For x = 0 To UBound(JPandMission, 2) : JPandMission(i, x) = 0 : Next
+	Next
+
+	'mechanics
+	Scavengeball = 0 : UnderKicker = 0 : VUK1step = 0 : VUK2step = 0 : KeepBallInLoop = 0 : swLoopUpTriggerCounter = 0
+	CounterBallSearch = 0 : bBallSearch = False
+	bFlippersEnabled = True : bPortalFlippersEnabled = False
+	bumper1.threshold = 1.6 : bumper2.threshold = 1.6 : bumper3.threshold = 1.6
+	DTRaise 1 : DTRaise 2 : DTRaise 3
+	If hatch_open Then DTDrop 4 : DTDrop 5 : DTDrop 6 : DTDrop 7 : DTDrop 8 : DTDrop 9
+	hatch False
+	MimaMagnetOn False : solMagnetGrab 0 : VorMag.MagnetOn = 0
+	CloseGun
+	blastballPos = 2100 : gundir = 0
+	If gunposi > 0 Then LaserUpdate.Enabled = True		'turns the gun back
+	StopTracySpins : tracySpeed = 1 : TracyTrackingTime = 0 : GazeTime = 0 : ptracyCross.visible = False
+	GaldorShade True : GaldorReset = True
+	lazerPos = 0 : LazersInit : FlasherbloomLazer.visible = False : DustLayer1.material = "Dust1"
+	ShowDust False : DustLayer1.visible = False : DustLayer3.visible = False : dustopacity = 0
+	solBloodTrail False
+	cLightTurbo.state = 1 : cLightLoadLazer.state = 1		'lit after loading, the calls above turned them off
+	Counter_RampMima = 5 : ResetMimaTargets		'closes the ship, like after loading
+End Sub
 
 Sub CheckTilt                                    'Called when table is nudged
 	if BallsOnPlayfield <> 0 Then					'disable tilting when ball has drained
@@ -11426,6 +11639,7 @@ End Sub
 
 
 Sub ResetForNewGame()
+	SlamSnapshot
 
 	WriteTOLog "-------------","NEW GAME"
 	SuperJets=0
@@ -12725,6 +12939,7 @@ End Sub
 
 dim WizardSoulLost : WizardSoulLost = false
 Sub Drain_Hit()
+	If Slammed Then Drain.DestroyBall : Exit Sub
 	Drain.DestroyBall
 	SwitchWasHit("Drain")
 	BallsOnPlayfield = BallsOnPlayfield - 1

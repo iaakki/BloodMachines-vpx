@@ -245,6 +245,10 @@ class Table:
             for prop, v in (("x", 476), ("y", 1000), ("vely", 3)):
                 self._cmd("ballset %d %s %d" % (ball, prop, v))
 
+    def _later(self, ms, ball, fn):
+        """Like after(), but not if the ball is destroyed before."""
+        self.after(ms, lambda: ball in self.balls and fn())
+
     def _moved(self, ev):
         kind, ball = ev["k"], ev.get("ball")
         if kind == "create":
@@ -255,17 +259,23 @@ class Table:
             src = ev["obj"].lower()
             self.balls[ball] = "moving"
             if src == "ballrelease":
-                self.after(500, lambda: self._to_lane(ball))
+                self._later(500, ball, lambda: self._to_lane(ball))
             elif src == "captkick":  # rolls out of the ship over its trigger
-                self.after(100, lambda: self._captive(ball))
+                self._later(100, ball, lambda: self._captive(ball))
             else:
-                self.after(200, lambda: self._place(ball, "play"))
+                self._later(200, ball, lambda: self._place(ball, "play"))
+        elif kind == "todrain":
+            self._later(50, ball, lambda: self._into_drain(ball))
         elif kind == "ballvel" and self.balls.get(ball) == "lane":
             self._launch(ball)
         elif kind == "plunge":
             for b, w in list(self.balls.items()):
                 if w == "lane":
                     self._launch(b)
+
+    def _into_drain(self, ball):
+        self._place(ball, "Drain")
+        self.event("Drain_Hit", ball)
 
     def _captive(self, ball):
         self._place(ball, "captive")
@@ -275,7 +285,7 @@ class Table:
 
     def _to_lane(self, ball):
         if any(w in ("lane", "launching") for w in self.balls.values()):
-            self.after(200, lambda: self._to_lane(ball))
+            self._later(200, ball, lambda: self._to_lane(ball))
             return
         self._place(ball, "lane")
         self.event("swplunger_Hit", ball)
@@ -289,7 +299,7 @@ class Table:
             self.event("swplunger_UnHit", ball)
             self.event("swPlungerRest_UnHit", ball)
             self.event("swBallSaveStart_hit", ball)
-        self.after(50, leave)
+        self._later(50, ball, leave)
 
     def where(self, place):
         return [b for b, w in self.balls.items() if w == place]

@@ -252,6 +252,10 @@ struct Obj : IDispatch {
          logev("ballvel", kv("ball", get("id").num()) + kv("vely", v.num()));
          g_stop = true;
       }
+      if (type == "Ball" && p == "y" && v.num() > 2100) { // the script moves it to the drain
+         logev("todrain", kv("ball", get("id").num()));
+         g_stop = true;
+      }
    }
 
    Obj* ballHere()
@@ -300,6 +304,15 @@ struct Obj : IDispatch {
          auto it = g_options.find(lower(a[0].str()));
          double v = it == g_options.end() ? def : it->second;
          r = Var(std::min(hi, std::max(lo, lo + step * std::round((v - lo) / step))));
+         return true;
+      }
+      if (type == "Ball" && m == "destroyball") { // like VPX: takes the active ball, not this one
+         auto it = std::find(g_balls.begin(), g_balls.end(), g_active);
+         if (it != g_balls.end()) {
+            logev("destroy", kv("obj", (*it)->get("at").str()) + kv("ball", (*it)->get("id").num()));
+            (*it)->dead = true; g_balls.erase(it); g_stop = true;
+         }
+         g_active = g_balls.empty() ? nullptr : g_balls.front();
          return true;
       }
       if (type == "Kicker") {
@@ -482,7 +495,7 @@ struct Global : Obj {
    }
    static bool known(const string& k)
    {
-      static const std::set<string> F = { "playsound", "stopsound", "getballs", "gettextfile", "loadvalue", "savevalue", "nudge",
+      static const std::set<string> F = { "playsound", "stopsound", "getballs", "getelements", "gettextfile", "loadvalue", "savevalue", "nudge",
          "updatematerial", "updatematerialphysics", "getmaterial", "materialcolor", "activeball", "gametime", "systemtime",
          "userdirectory", "tablesdirectory", "scriptsdirectory", "musicdirectory", "nightday", "version", "versionmajor",
          "versionminor", "versionrevision", "vpbuildversion", "debug", "playmusic", "endmusic", "renderingmode",
@@ -513,6 +526,18 @@ struct Global : Obj {
          SAFEARRAY* sa = SafeArrayCreate(VT_VARIANT, 1, &b);
          VARIANT* d; SafeArrayAccessData(sa, (void**)&d);
          for (size_t i = 0; i < g_balls.size(); ++i) copyTo(&d[i], Var((IDispatch*)g_balls[i]));
+         SafeArrayUnaccessData(sa);
+         if (res) { V_VT(res) = VT_ARRAY | VT_VARIANT; V_ARRAY(res) = sa; } else SafeArrayDestroy(sa);
+         return S_OK;
+      }
+      else if (p == "getelements") { // the objects of the table, like VPX
+         std::vector<Obj*> e;
+         for (auto& k : std::map<string, Obj*>(g_objs.begin(), g_objs.end()))
+            if (k.first[0] != '$' && k.second->type != "Collection" && k.second->type != "Table" && k.second->type != "Debug") e.push_back(k.second);
+         SAFEARRAYBOUND b; b.lLbound = 0; b.cElements = (ULONG)e.size();
+         SAFEARRAY* sa = SafeArrayCreate(VT_VARIANT, 1, &b);
+         VARIANT* d; SafeArrayAccessData(sa, (void**)&d);
+         for (size_t i = 0; i < e.size(); ++i) copyTo(&d[i], Var((IDispatch*)e[i]));
          SafeArrayUnaccessData(sa);
          if (res) { V_VT(res) = VT_ARRAY | VT_VARIANT; V_ARRAY(res) = sa; } else SafeArrayDestroy(sa);
          return S_OK;
@@ -793,6 +818,15 @@ int main(int argc, char** argv)
          g_options[lower(rest.substr(0, e))] = atof(rest.substr(e + 1).c_str());
          callScript("Table1_OptionEvent", { Var(1) }); callScript("Table1_OptionEvent", { Var(3) });
          o << "\"v\":null";
+      }
+      else if (c == "objects") { // every property that was set, of every object
+         o << "\"v\":{"; bool first = true;
+         for (auto& k : std::map<string, Obj*>(g_objs.begin(), g_objs.end()))
+            for (auto& pr : k.second->props) {
+               o << (first ? "" : ",") << jstr(k.first + "." + g_names[pr.first]) << ":" << json(pr.second);
+               first = false;
+            }
+         o << "}";
       }
       else if (c == "lock") { o << "\"v\":[" << g_lockDepth << "," << g_lockMax << "]"; }
       else if (c == "saved") { o << "\"v\":{"; bool first = true; for (auto& s : g_saved) { o << (first ? "" : ",") << jstr(s.first) << ":" << jstr(s.second); first = false; } o << "}"; }
