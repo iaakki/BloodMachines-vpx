@@ -30,7 +30,8 @@
 '
 '	*IMPORTANT*
 '	In order to fully enjoy the table you will need to purchase the soundtrack MP3s by Carpenter Brut
-'	and place it in your vpinball/music directory. Usually: C:\VisualPinball\Music\Blood Machines OST/
+'	and place it in your vpinball/music directory. Usually: C:\VisualPinball\Music\Blood Machines OST\
+'	In VPX 10.9 also: music\Blood Machines OST\ in the folder of the table
 '	https://carpenterbrut.bandcamp.com/album/blood-machines-ost
 '
 '	DMD will tell you, if this path is not found. 
@@ -95,6 +96,7 @@
 '			   script options added to the in-game menu (VPX 10.8)
 '			   PuP pack is used automatically when it is installed (PuPMode: Auto, Off, On), flipper and rubber physics updated
 '			   slam tilt: hold left flipper button and Start for 3 seconds, or press Home: back to the state after loading
+'			   music is found in VPX 10.9 folders too, captive ball stays still, less stutter when the magnet holds many balls in the wizard mode
 
 'SW versions to use:
 ' Desktop and cabinet: 	64bit 10.7.3
@@ -209,14 +211,11 @@ Dim ShakerIntensity : ShakerIntensity = "Low"
 Dim GunMotorSoundLevel : GunMotorSoundLevel = 0.7
 
 dim ScorbitActive
-'This should point to the path where all the original sound track music is placed
-'dim MusicDirectory : MusicDirectory = "C:\Visual Pinball\Music\Blood Machines OST\"
-dim MusicDirectory
-'if VersionMinor => 8 Then
-'	MusicDirectory = musicdirectory("Blood Machines OST")	'this not working right now
-'Else
-	MusicDirectory = GetMusicFolder & "\Blood Machines OST\"
-'end if
+'Folder of the sound track. VPX 10.9 looks in "music" next to the table first, then in the old Music folder. Older versions use VisualPinball\Music.
+'If yours is somewhere else, write it to MusicPathOwn.
+Const MusicFolderName = "Blood Machines OST"
+Const MusicPathOwn = ""						'for example "D:\My Music\Blood Machines OST"
+Dim MusicPath : MusicPath = FindMusicFolder
 
 'The songs placed in the directory must bedefined here. The filenames must be correct and in this order
 dim Songs(13)
@@ -235,11 +234,27 @@ Songs(12) = "Carpenter Brut - BLOOD MACHINES OST - 12 Grand Final.mp3"
 Songs(13) = "Carpenter Brut - BLOOD MACHINES OST - 13 Gone Now (Feat. Pencey Sloe).mp3"
 
 
-Function GetMusicFolder()
-    Dim GMF
-    Set GMF = CreateObject("Scripting.FileSystemObject")
-    GetMusicFolder= GMF.GetParentFolderName(userdirectory) & "\Music"
-    set GMF = nothing 
+Function FindMusicFolder						'ends with a backslash, "" = not found
+	Dim fs, p, places(5), i
+	Set fs = CreateObject("Scripting.FileSystemObject")
+	places(0) = MusicPathOwn
+	On Error Resume Next						'each of these can fail, depending on the VPX version
+	places(1) = MusicDirectory(MusicFolderName)
+	places(2) = fs.GetParentFolderName(UserDirectory) & "\Music\" & MusicFolderName
+	places(3) = TablesDirectory & "\Music\" & MusicFolderName
+	places(4) = "C:\vPinball\VisualPinball\Music\" & MusicFolderName
+	places(5) = "D:\Visual Pinball\Music\" & MusicFolderName
+	On Error Goto 0
+	FindMusicFolder = ""
+	For i = 0 To UBound(places)
+		p = places(i)
+		If FindMusicFolder = "" And p <> "" Then
+			If fs.FolderExists(p) Then
+				If Right(p, 1) <> "\" And Right(p, 1) <> "/" Then p = p & "\"
+				FindMusicFolder = p
+			End If
+		End If
+	Next
 End Function
 
 
@@ -12026,22 +12041,7 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 initPlayer
 
 sub initPlayer
-	if Not fso.FolderExists(MusicDirectory) Then
-		'InfoBox.text = "Music path: " & MusicDirectory & " not found. Checking default path."
-		MusicDirectory = "C:\vPinball\VisualPinball\Music\Blood Machines OST\"
-		if Not fso.FolderExists(MusicDirectory) Then
-			MusicDirectory = "D:\Visual Pinball\Music\Blood Machines OST\"
-			if Not fso.FolderExists(MusicDirectory) Then
-				'InfoBox.text = "Music path: " & MusicDirectory & " not found. Go get a Music pack."
-				'msgbox "No music detected, will play ambient audio"
-				AmbientAudio = 1
-			else
-				'InfoBox.text = ""
-			end If
-		else
-			'InfoBox.text = ""
-		end If
-	end if
+	if MusicPath = "" Then AmbientAudio = 1		'no music, will play ambient audio
 end sub
 
 dim SongLoopStart : SongLoopStart = 0
@@ -12067,7 +12067,7 @@ end sub
 sub PlaySong(aNro)
 	StopSong
 	CurrentSong = aNro
-	oPlayer1.URL = MusicDirectory & Songs(CurrentSong)
+	oPlayer1.URL = MusicPath & Songs(CurrentSong)
 	oPlayer1.settings.volume = MusicVol*100
 	oPlayer1.controls.play
 end sub
@@ -12085,7 +12085,7 @@ end sub
 '
 'sub SongStartDelay_timer
 ''	debug.print "delayed"
-'	oPlayer1.URL = MusicDirectory & "\" & Songs(CurrentSong)
+'	oPlayer1.URL = MusicPath & "\" & Songs(CurrentSong)
 '	oPlayer1.controls.play
 '	SongStartDelay.enabled = false
 'end sub
@@ -12115,12 +12115,12 @@ end sub
 sub PlaySongStartingAt(chan,aNro,seconds)
 	CurrentSong = aNro
 	If chan = 1 Then
-		oPlayer1.URL = MusicDirectory & Songs(CurrentSong)
+		oPlayer1.URL = MusicPath & Songs(CurrentSong)
 		oPlayer1.controls.currentPosition = seconds
 		oPlayer1.settings.volume = MusicVol*100
 		oPlayer1.controls.play
 	Elseif chan = 2 Then
-		oPlayer2.URL = MusicDirectory & Songs(CurrentSong)
+		oPlayer2.URL = MusicPath & Songs(CurrentSong)
 		oPlayer2.controls.currentPosition = seconds
 		oPlayer2.settings.volume = MusicVol*100
 		oPlayer2.controls.play
