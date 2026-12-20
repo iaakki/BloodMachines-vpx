@@ -4649,6 +4649,25 @@ Sub Lower_RampMima_Timer
 	End If
 End Sub
 
+'The captive ball never came to rest, it kept hopping between the wire and the ramp. When it is slow and close to its place, keep it there.
+'The place is just clear of the metal parts. A ball that is hit is faster than CaptiveSlow and moves freely.
+Const CaptiveRestX = 281.25
+Const CaptiveRestY = 351.3
+Const CaptiveRestZ = 39.45
+Const CaptiveNear = 7
+Const CaptiveSlow = 1
+Sub SteadyCaptiveBall						'from GameTimer, every 10 ms
+	If Not IsObject(CaptiveBallID) Then Exit Sub
+	If TargetCockpit.isdropped Then Exit Sub		'ship is open
+	With CaptiveBallID
+		If Abs(.X - CaptiveRestX) > CaptiveNear Or Abs(.Y - CaptiveRestY) > CaptiveNear Or Abs(.Z - CaptiveRestZ) > CaptiveNear Then Exit Sub
+		If .VelX * .VelX + .VelY * .VelY + .VelZ * .VelZ > CaptiveSlow * CaptiveSlow Then Exit Sub
+		.X = CaptiveRestX : .Y = CaptiveRestY : .Z = CaptiveRestZ
+		.VelX = 0 : .VelY = 0 : .VelZ = 0
+		.AngMomX = 0 : .AngMomY = 0 : .AngMomZ = 0
+	End With
+End Sub
+
 dim CaptiveTriggerCooldown : CaptiveTriggerCooldown = false
 
 sub CaptiveTrigger_hit
@@ -10392,6 +10411,7 @@ Sub GameTimer_Timer()
 		If GameTime - SlamHoldTime >= SlamTiltHold * 1000 Then SlamTilt
 	End If
 	Cor.Update
+	SteadyCaptiveBall
 	RollingUpdate
 	DoDTAnim
 	SongTimerTimer
