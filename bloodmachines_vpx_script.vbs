@@ -1379,6 +1379,7 @@ Sub Table1_Init
 		.strength = 12
         .CreateEvents "GrabMag"
     End With
+	HookGrabMagnet
 
 	Loadhs
 	bAttractMode = False
@@ -5698,6 +5699,30 @@ Sub solMagnetGrab(value)
 		magRestartRequested = 0
 	end if
 end sub
+
+'Many balls pressed together on the magnet keep bouncing off each other, which is very heavy for the physics of VPX and made the game stutter.
+'When the magnet holds CalmBallsFrom balls or more, the ones that hardly move are calmed. The pull of the magnet is not changed, and a ball that is hit moves freely.
+Const CalmBallsFrom = 5
+Const CalmMove = 3							'calm a ball that moved less than this since the last update (10 ms)
+Dim CalmX(999), CalmY(999)
+
+Sub HookGrabMagnet							'calm the balls right after the magnets have pulled
+	ExecuteGlobal "Sub GrabMagnet_Timer : vpmTimer.FastUpdate : CalmGrabbedBalls : End Sub"
+End Sub
+
+Sub CalmGrabbedBalls
+	Dim b, held, dx, dy, i
+	If WizardPhase <> 4 Then Exit Sub
+	If GrabMag.MagnetOn = 0 Then Exit Sub
+	held = GrabMag.Balls
+	If UBound(held) + 1 < CalmBallsFrom Then Exit Sub
+	For Each b In held
+		i = b.ID Mod 1000
+		dx = b.X - CalmX(i) : dy = b.Y - CalmY(i)
+		CalmX(i) = b.X : CalmY(i) = b.Y
+		If dx * dx + dy * dy < CalmMove * CalmMove Then b.VelX = b.VelX * 0.1 : b.VelY = b.VelY * 0.1
+	Next
+End Sub
 
 dim GrabberVideo, gballcount : GrabberVideo = 0
 sub GrabMagnetRelease_timer
@@ -10908,6 +10933,7 @@ Sub SlamClearQueue								'forget everything that waits in vpmTimer
 	Set vpmTimer = New cvpmTimer
 	vpmTimer.InitTimer PulseTimer, False
 	vpmTimer.InitTimer GrabMagnet, True			'used by all magnets and autoplungers
+	HookGrabMagnet
 End Sub
 
 Sub SlamTilt
