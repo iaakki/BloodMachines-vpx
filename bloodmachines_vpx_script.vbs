@@ -93,6 +93,7 @@
 '2.1 iaakki - Last game scores of all players in attract (also with both flippers), loads without PinUP Player, wizard phase 3 and end credits ball handling,
 '			   staged flippers fixed, mission 1 award, mission 2 and 4 texts and mission 6 heartbeat corrected,
 '			   script options added to the in-game menu (VPX 10.8)
+'			   PuP pack is used automatically when it is installed (PuPMode: Auto, Off, On), flipper and rubber physics updated
 
 'SW versions to use:
 ' Desktop and cabinet: 	64bit 10.7.3
@@ -107,7 +108,9 @@ Randomize
 '  FlexDmd or PupDmd
 '**************************
 	
-Const HasPuP = false  		'False=FlexDMD (default) , True=PUPDMD
+Dim PuPMode : PuPMode = 0	'0 - Auto: PuP pack if PinUP Player and the pack are installed, otherwise FlexDMD. 1 - Off: always FlexDMD. 2 - On: always PuP pack
+							'Also in the in-game menu (F12) with VPX 10.8 or later. A change takes effect when the table is started the next time.
+Dim HasPuP : HasPuP = False	'False=FlexDMD, True=PUPDMD. Set once from PuPMode when the table starts, see InitPuPMode
 Const forceFlexOn = false	'This is used for pup option 6 that enables Flex and Pup at the same time
 
 '**************************
@@ -126,12 +129,7 @@ dim useDMDVideos    : useDMDVideos=true   ' true or false to use DMD splash vide
 '///////////////////////-----VR Room-----///////////////////////
 Const VRRoom = 0					'0 - VR Room off, 1 - 360 Room, 2 - Minimal Room, 3 - Ultra Minimal
 
-dim pGameName
-if Not HasPuP then	'flex
-	pGameName = "BloodMachines"  'pupvideos foldername, probably set to cGameName in realworld
-else
-	pGameName = "bloodmach"  'pupvideos foldername, probably set to cGameName in realworld
-end if
+dim pGameName : pGameName = "BloodMachines"	'pupvideos foldername, set in InitPuPMode
 
 
 '/////////////////////-----Scorbit Options-----////////////////////
@@ -1332,6 +1330,7 @@ Sub Table1_Init
 	Init_Insert_Blooms
 
 	LoadEM
+	InitPuPMode		'sets HasPuP: must be before anything that uses it
 	Dim i
 	Randomize
 	
@@ -1432,7 +1431,7 @@ Sub Table1_Init
 	vpmtimer.addtimer 2000, "PlayStartupTune '"		'the menu options are read after this sub
 
 	vpmtimer.addtimer 3000, "startb2s 4'"
-	If HasPuP Then PUPInit Else PuPOff
+	If HasPuP Then PUPInit
 End Sub
 
 Sub PlayStartupTune
@@ -19906,9 +19905,7 @@ End Sub
 '*********************
 'VR Mode
 '*********************
-DIM VRThings
-If VRRoom > 0 Then
-'	PinCab_Backbox.image="Pincab_Backbox_DM"
+Sub ApplyVRDMD
 	if HasPuP then
 		fDMD.visible = 0 : pupDMD.visible = 1
 		VRBGSpeaker.visible = 1
@@ -19918,6 +19915,11 @@ If VRRoom > 0 Then
 		VRBGSpeaker.visible = 1
 		VRBGSpeaker.imageA = "Pincab_Speaker2"
 	end if
+End Sub
+
+DIM VRThings
+If VRRoom > 0 Then
+'	PinCab_Backbox.image="Pincab_Backbox_DM"
 
 	PinCab_Backglass.blenddisablelighting = 5
 	PinCab_Rails.visible = 1
@@ -21734,6 +21736,63 @@ Dim pDMDCurPage: pDMDCurPage= 0     'default page is empty.
 Dim pInAttract : pInAttract=false   'pAttract mode
 
 
+
+' Decides between the PuP pack and FlexDMD. Runs once in Table1_Init.
+Sub InitPuPMode
+	On Error Resume Next	'no Table1.Option before VPX 10.8
+	PuPMode = Table1.Option("PuP Pack", 0, 2, 1, PuPMode, 0, Array("Auto", "Off", "On"))
+	On Error Goto 0
+
+	Select Case PuPMode
+		Case 0 : HasPuP = PuPPackFound
+		Case 2 : HasPuP = PinUpFound
+		Case Else : HasPuP = False
+	End Select
+
+	If HasPuP Then pGameName = cGameName Else PuPOff
+	If VRRoom > 0 Then ApplyVRDMD
+	WriteToLog "InitPuPMode", "PuPMode=" & PuPMode & " HasPuP=" & HasPuP
+End Sub
+
+Function PinUpFound
+	On Error Resume Next
+	Set PuPlayer = CreateObject("PinUpPlayer.PinDisplay")
+	PinUpFound = (Err.Number = 0 And IsObject(PuPlayer))
+	Err.Clear
+End Function
+
+' True if the Blood Machines pack is installed and not set to "Option 3 - flexdmd_noPuP"
+Function PuPPackFound
+	PuPPackFound = False
+	If Not PinUpFound Then Exit Function
+	PuPPackFound = PuPPackActive
+	If Not PuPPackFound Then
+		On Error Resume Next	'VPX knows the folder next to the table only after the pack is loaded
+		PuPlayer.B2SInit "", cGameName
+		On Error Goto 0
+		PuPPackFound = PuPPackActive
+	End If
+End Function
+
+' Reads the pack's screens.pup: ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos
+Function PuPPackActive
+	Dim root, sep, file, cols
+	PuPPackActive = False
+	On Error Resume Next
+	root = PuPlayer.GetRoot
+	If Err.Number <> 0 Or root = "" Then Exit Function
+	sep = "\" : If InStr(root, "/") > 0 Then sep = "/"
+	If Right(root, 1) <> "\" And Right(root, 1) <> "/" Then root = root & sep
+	Set file = CreateObject("Scripting.FileSystemObject").OpenTextFile(root & cGameName & sep & "screens.pup", 1)
+	If Err.Number <> 0 Then Exit Function
+	Do Until file.AtEndOfStream Or Err.Number <> 0
+		cols = Split(file.ReadLine, ",")
+		If UBound(cols) >= 5 Then
+			If Trim(cols(0)) = CStr(pDMD) Then PuPPackActive = (LCase(Trim(cols(5))) <> "off")
+		End If
+	Loop
+	file.Close
+End Function
 
 ' VPX 10.8 and later start the PuP pack on their own when its folder matches the game name, also with HasPuP = False.
 ' Asking for a pack that does not exist (pGameName) stops it, so that FlexDMD is shown.
